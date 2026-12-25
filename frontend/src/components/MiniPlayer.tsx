@@ -25,8 +25,6 @@ export function MiniPlayer() {
   const volume = usePlayerStore((s) => s.volume);
   const isMuted = usePlayerStore((s) => s.isMuted);
   const queue = usePlayerStore((s) => s.queue);
-  const karaokeEnabled = usePlayerStore((s) => s.karaokeEnabled);
-  const karaokeStatus = usePlayerStore((s) => s.karaokeStatus);
 
   const togglePlay = usePlayerStore((s) => s.togglePlay);
   const playNext = usePlayerStore((s) => s.playNext);
@@ -79,16 +77,9 @@ export function MiniPlayer() {
             </div>
           </div>
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5">
-              <p className="truncate text-sm font-semibold text-white group-hover:text-emerald-300 transition-colors">
-                {currentTrack.title}
-              </p>
-              {karaokeEnabled && karaokeStatus === "ready" && (
-                <span className="shrink-0 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-300 ring-1 ring-emerald-500/35">
-                  Karaoke
-                </span>
-              )}
-            </div>
+            <p className="truncate text-sm font-semibold text-white group-hover:text-emerald-300 transition-colors">
+              {currentTrack.title}
+            </p>
             <p className="truncate text-xs text-zinc-400">
               {currentTrack.artist}
             </p>

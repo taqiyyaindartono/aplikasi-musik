@@ -6,10 +6,10 @@ import { MiniPlayer } from "@/components/MiniPlayer";
 import { NowPlayingView } from "@/components/NowPlayingView";
 import { QueueDrawer } from "@/components/QueueDrawer";
 import { PwaRegister } from "@/components/PwaRegister";
-import { KaraokeSettingsModal } from "@/components/KaraokeSettingsModal";
 import { AppNavigation } from "@/components/AppNavigation";
 import { PlaylistModals } from "@/components/PlaylistModals";
 import { HistoryBackController } from "@/components/HistoryBackController";
+import { SupabaseSyncProvider } from "@/components/SupabaseSyncProvider";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -39,9 +39,9 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "VocaStream — Personal Music & AI Karaoke",
+  title: "VocaStream — Personal Music & Synced Lyrics",
   description:
-    "Pemutar musik pribadi bebas iklan dengan lirik tersinkronisasi dan Mode Karaoke AI.",
+    "Pemutar musik pribadi bebas iklan dengan lirik tersinkronisasi, rekomendasi otomatis, dan sinkronisasi cloud.",
   applicationName: "VocaStream",
   manifest: "/manifest.json",
   appleWebApp: {
@@ -78,13 +78,13 @@ export default function RootLayout({
         <AppNavigation />
         <div className="md:pl-64 min-h-screen">{children}</div>
         <HistoryBackController />
+        <SupabaseSyncProvider />
         <PwaRegister />
         <AudioEngine />
         <MiniPlayer />
         <NowPlayingView />
         <QueueDrawer />
         <PlaylistModals />
-        <KaraokeSettingsModal />
       </body>
     </html>
   );

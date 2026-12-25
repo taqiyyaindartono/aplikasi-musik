@@ -32,6 +32,7 @@ export function getInitials(name: string): string {
 export function AppNavigation() {
   const activeTab = useLibraryStore((s) => s.activeTab);
   const activePlaylistId = useLibraryStore((s) => s.activePlaylistId);
+  const authUser = useLibraryStore((s) => s.authUser);
   const profile = useLibraryStore((s) => s.profile);
   const likedSongs = useLibraryStore((s) => s.likedSongs);
   const playlists = useLibraryStore((s) => s.playlists);
@@ -179,7 +180,9 @@ export function AppNavigation() {
               <p className="truncate text-sm font-semibold text-zinc-100">
                 {profile.displayName}
               </p>
-              <p className="text-[11px] text-zinc-500">Akun Lokal & Backup</p>
+              <p className="truncate text-[11px] text-zinc-500">
+                {authUser ? authUser.email : "Masuk untuk Cloud Sync"}
+              </p>
             </div>
           </button>
         </div>

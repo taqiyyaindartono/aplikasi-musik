@@ -53,6 +53,10 @@ export default function HomePage() {
   const openAddToPlaylist = useLibraryStore((s) => s.openAddToPlaylist);
 
   const recentlyPlayed = usePlayerStore((s) => s.recentlyPlayed);
+  const recommendations = usePlayerStore((s) => s.recommendations);
+  const isLoadingRecommendations = usePlayerStore(
+    (s) => s.isLoadingRecommendations
+  );
   const currentTrack = usePlayerStore((s) => s.currentTrack);
   const playTrack = usePlayerStore((s) => s.playTrack);
   const clearRecentlyPlayed = usePlayerStore((s) => s.clearRecentlyPlayed);
@@ -357,6 +361,46 @@ export default function HomePage() {
                 </div>
               )}
             </section>
+
+            {/* Rekomendasi Untukmu (based on current or last played track) */}
+            {(isLoadingRecommendations || recommendations.length > 0) && (
+              <section>
+                <div className="mb-4 flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <Sparkles className="h-5 w-5 text-emerald-400" />
+                    <div>
+                      <h2 className="font-display text-xl sm:text-2xl font-bold text-white">
+                        Rekomendasi Untukmu
+                      </h2>
+                      {(currentTrack || recentlyPlayed[0]) && (
+                        <p className="text-xs text-zinc-400 mt-0.5">
+                          Mirip dengan{" "}
+                          <span className="text-zinc-200 font-medium">
+                            {(currentTrack || recentlyPlayed[0]).title}
+                          </span>
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  {isLoadingRecommendations && (
+                    <Loader2 className="h-4 w-4 animate-spin text-emerald-400" />
+                  )}
+                </div>
+
+                {recommendations.length > 0 && (
+                  <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-2">
+                    {recommendations.slice(0, 8).map((track, idx) => (
+                      <TrackRow
+                        key={track.videoId}
+                        track={track}
+                        index={idx}
+                        contextQueue={recommendations}
+                      />
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
           </div>
         )}
 

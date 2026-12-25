@@ -14,8 +14,8 @@ GOOGLE_THUMB_SIZE_PATTERN = re.compile(r"=w\d+-h\d+[^&]*$")
 
 app = FastAPI(
     title="VocaStream Vercel Python API",
-    description="Lightweight search & direct audio redirect API for Vercel Serverless.",
-    version="1.0.0",
+    description="Lightweight search, recommendations, and stream redirect API for Vercel Serverless.",
+    version="2.0.0",
 )
 
 app.add_middleware(
@@ -49,8 +49,18 @@ def _extract_best_thumbnail(thumbnails: Optional[List[Dict[str, Any]]]) -> str:
     return url
 
 
+def _format_artists(artists: Optional[List[Any]]) -> str:
+    if not artists:
+        return "Unknown Artist"
+    names = [
+        a.get("name", "")
+        for a in artists
+        if isinstance(a, dict) and a.get("name")
+    ]
+    return ", ".join(names) or "Unknown Artist"
+
+
 def _get_cookiefile_path() -> Optional[str]:
-    """Optional support for YOUTUBE_COOKIES env var on Vercel (written to /tmp)."""
     cookies_env = os.getenv("YOUTUBE_COOKIES", "").strip()
     if cookies_env:
         tmp_cookie = Path("/tmp/vocastream_cookies.txt")
@@ -81,21 +91,11 @@ async def search_tracks(
         if not video_id:
             continue
 
-        artists = item.get("artists") or []
-        artist_names = (
-            ", ".join(
-                a.get("name", "")
-                for a in artists
-                if isinstance(a, dict) and a.get("name")
-            )
-            or "Unknown Artist"
-        )
-
         results.append(
             {
                 "videoId": video_id,
                 "title": item.get("title") or "Unknown Title",
-                "artist": artist_names,
+                "artist": _format_artists(item.get("artists")),
                 "thumbnail": _extract_best_thumbnail(item.get("thumbnails")),
                 "duration": item.get("duration") or "",
             }
@@ -104,12 +104,48 @@ async def search_tracks(
     return results
 
 
+@app.get("/api/py/recommendations/{video_id}")
+async def get_recommendations(
+    video_id: str,
+    limit: int = Query(15, ge=1, le=30),
+):
+    """Fetch related / Up Next songs using ytmusic.get_watch_playlist."""
+    if not VIDEO_ID_PATTERN.match(video_id):
+        raise HTTPException(status_code=400, detail="Invalid video_id format.")
+
+    try:
+        watch = _get_ytmusic().get_watch_playlist(videoId=video_id, limit=limit)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502, detail=f"Failed to fetch recommendations: {exc}"
+        )
+
+    raw_tracks = (watch or {}).get("tracks") or []
+    results: List[Dict[str, str]] = []
+    seen = {video_id}
+
+    for item in raw_tracks:
+        vid = item.get("videoId")
+        if not vid or vid in seen:
+            continue
+        seen.add(vid)
+
+        thumbs = item.get("thumbnail") or item.get("thumbnails")
+        results.append(
+            {
+                "videoId": vid,
+                "title": item.get("title") or "Unknown Title",
+                "artist": _format_artists(item.get("artists")),
+                "thumbnail": _extract_best_thumbnail(thumbs),
+                "duration": item.get("length") or item.get("duration") or "",
+            }
+        )
+
+    return results
+
+
 @app.get("/api/py/stream/{video_id}")
 async def stream_audio_redirect(video_id: str):
-    """
-    Extract direct best audio URL (m4a/webm) with yt-dlp and return 302 Redirect
-    to avoid Vercel's 4.5 MB serverless response payload limit.
-    """
     if not VIDEO_ID_PATTERN.match(video_id):
         raise HTTPException(status_code=400, detail="Invalid video_id format.")
 

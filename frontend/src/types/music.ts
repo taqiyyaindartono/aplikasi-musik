@@ -18,24 +18,18 @@ export interface LyricsResult {
   source?: string;
 }
 
-export type KaraokeStatus =
-  | "idle"
-  | "downloading"
-  | "separating"
-  | "ready"
-  | "error";
-
-export interface KaraokeStatusResponse {
-  videoId: string;
-  status: KaraokeStatus;
-  error?: string | null;
-}
-
 export type MainTab = "home" | "search" | "playlists" | "account";
 
 export interface UserProfile {
   displayName: string;
   avatarColor: string;
+}
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  fullName?: string;
+  avatarUrl?: string;
 }
 
 export interface Playlist {
@@ -47,12 +41,14 @@ export interface Playlist {
   updatedAt: number;
 }
 
-export interface AccountBackupPayload {
-  version: number;
-  exportedAt: string;
+export interface CloudLibraryData {
   profile: UserProfile;
   likedSongs: Track[];
   playlists: Playlist[];
   recentlyPlayed: Track[];
-  karaokeServerUrl: string;
+}
+
+export interface AccountBackupPayload extends CloudLibraryData {
+  version: number;
+  exportedAt: string;
 }

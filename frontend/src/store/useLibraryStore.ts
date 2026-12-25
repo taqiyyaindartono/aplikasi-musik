@@ -3,6 +3,8 @@
 import { create } from "zustand";
 import {
   AccountBackupPayload,
+  AuthUser,
+  CloudLibraryData,
   MainTab,
   Playlist,
   Track,
@@ -68,11 +70,18 @@ function loadAccountBlob(): StoredAccountBlob | null {
   }
 }
 
+export type SyncStatus = "idle" | "syncing" | "synced" | "error";
+
 interface LibraryState {
   // Navigation
   activeTab: MainTab;
   activePlaylistId: string | null;
-  searchActive: boolean;
+
+  // Auth & Cloud Sync
+  authUser: AuthUser | null;
+  syncStatus: SyncStatus;
+  lastSyncedAt: string | null;
+  syncError: string | null;
 
   // Account & Library Data
   profile: UserProfile;
@@ -89,7 +98,15 @@ interface LibraryState {
   setActiveTab: (tab: MainTab) => void;
   openPlaylistDetail: (playlistId: string) => void;
   closePlaylistDetail: () => void;
-  setSearchActive: (active: boolean) => void;
+
+  // Auth & Cloud Sync Actions
+  setAuthUser: (user: AuthUser | null) => void;
+  setSyncStatus: (
+    status: SyncStatus,
+    error?: string | null,
+    syncedAt?: string | null
+  ) => void;
+  applyCloudData: (data: Partial<CloudLibraryData>) => void;
 
   // Account Actions
   hydrate: () => void;
@@ -116,6 +133,7 @@ interface LibraryState {
   closeCreatePlaylist: () => void;
 
   // Backup / Restore
+  buildCloudPayload: () => CloudLibraryData;
   buildBackupPayload: () => AccountBackupPayload;
   importBackupPayload: (raw: unknown) => { ok: boolean; message: string };
 }
@@ -123,7 +141,11 @@ interface LibraryState {
 export const useLibraryStore = create<LibraryState>((set, get) => ({
   activeTab: "home",
   activePlaylistId: null,
-  searchActive: false,
+
+  authUser: null,
+  syncStatus: "idle",
+  lastSyncedAt: null,
+  syncError: null,
 
   profile: DEFAULT_PROFILE,
   likedSongs: [],
@@ -148,7 +170,54 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
 
   closePlaylistDetail: () => set({ activePlaylistId: null }),
 
-  setSearchActive: (searchActive) => set({ searchActive }),
+  setAuthUser: (authUser) => {
+    set({ authUser });
+    if (authUser?.fullName && get().profile.displayName === DEFAULT_PROFILE.displayName) {
+      get().updateProfile({ displayName: authUser.fullName });
+    }
+  },
+
+  setSyncStatus: (syncStatus, syncError = null, syncedAt) =>
+    set((s) => ({
+      syncStatus,
+      syncError,
+      lastSyncedAt: syncedAt !== undefined ? syncedAt : s.lastSyncedAt,
+    })),
+
+  applyCloudData: (data) => {
+    const nextProfile: UserProfile = {
+      displayName:
+        typeof data.profile?.displayName === "string" &&
+        data.profile.displayName.trim()
+          ? data.profile.displayName.trim()
+          : get().profile.displayName,
+      avatarColor:
+        typeof data.profile?.avatarColor === "string"
+          ? data.profile.avatarColor
+          : get().profile.avatarColor,
+    };
+    const nextLiked = Array.isArray(data.likedSongs)
+      ? data.likedSongs
+      : get().likedSongs;
+    const nextPlaylists = Array.isArray(data.playlists)
+      ? data.playlists
+      : get().playlists;
+
+    set({
+      profile: nextProfile,
+      likedSongs: nextLiked,
+      playlists: nextPlaylists,
+    });
+    saveAccountBlob({
+      profile: nextProfile,
+      likedSongs: nextLiked,
+      playlists: nextPlaylists,
+    });
+
+    if (Array.isArray(data.recentlyPlayed)) {
+      usePlayerStore.getState().setRecentlyPlayed(data.recentlyPlayed);
+    }
+  },
 
   hydrate: () => {
     if (get().hasHydrated) return;
@@ -293,18 +362,18 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   closeCreatePlaylist: () =>
     set({ isCreatePlaylistOpen: false, pendingTrackForNewPlaylist: null }),
 
-  buildBackupPayload: () => {
-    const player = usePlayerStore.getState();
-    return {
-      version: 1,
-      exportedAt: new Date().toISOString(),
-      profile: get().profile,
-      likedSongs: get().likedSongs,
-      playlists: get().playlists,
-      recentlyPlayed: player.recentlyPlayed,
-      karaokeServerUrl: player.karaokeServerUrl,
-    };
-  },
+  buildCloudPayload: () => ({
+    profile: get().profile,
+    likedSongs: get().likedSongs,
+    playlists: get().playlists,
+    recentlyPlayed: usePlayerStore.getState().recentlyPlayed,
+  }),
+
+  buildBackupPayload: () => ({
+    version: 2,
+    exportedAt: new Date().toISOString(),
+    ...get().buildCloudPayload(),
+  }),
 
   importBackupPayload: (raw) => {
     try {
@@ -328,15 +397,10 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
       const recentlyPlayed = Array.isArray(data.recentlyPlayed)
         ? data.recentlyPlayed
         : [];
-      const karaokeServerUrl =
-        typeof data.karaokeServerUrl === "string" ? data.karaokeServerUrl : "";
 
       set({ profile, likedSongs, playlists });
       saveAccountBlob({ profile, likedSongs, playlists });
-
-      const player = usePlayerStore.getState();
-      player.setRecentlyPlayed(recentlyPlayed);
-      player.setKaraokeServerUrl(karaokeServerUrl);
+      usePlayerStore.getState().setRecentlyPlayed(recentlyPlayed);
 
       return {
         ok: true,

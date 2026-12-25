@@ -1,11 +1,11 @@
 "use client";
 
 import { create } from "zustand";
-import { getStoredKaraokeUrl, setStoredKaraokeUrl } from "@/lib/api";
-import { KaraokeStatus, Track } from "@/types/music";
+import { Track } from "@/types/music";
 
 const RECENT_STORAGE_KEY = "vocastream:recently-played";
 const VOLUME_STORAGE_KEY = "vocastream:volume";
+const AUTOPLAY_STORAGE_KEY = "vocastream:autoplay";
 const MAX_RECENT_ITEMS = 20;
 
 function saveRecentToStorage(tracks: Track[]) {
@@ -41,6 +41,16 @@ function loadVolumeFromStorage(): number {
   }
 }
 
+function loadAutoPlayFromStorage(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    const raw = localStorage.getItem(AUTOPLAY_STORAGE_KEY);
+    return raw === null ? true : raw === "true";
+  } catch {
+    return true;
+  }
+}
+
 let audioSeekHandler: ((time: number) => void) | null = null;
 
 export function registerSeekHandler(fn: ((time: number) => void) | null) {
@@ -52,6 +62,9 @@ interface PlayerState {
   queue: Track[];
   currentIndex: number;
   recentlyPlayed: Track[];
+  recommendations: Track[];
+  isLoadingRecommendations: boolean;
+  autoPlay: boolean;
 
   isPlaying: boolean;
   isLoadingAudio: boolean;
@@ -64,15 +77,7 @@ interface PlayerState {
 
   isNowPlayingOpen: boolean;
   isQueueOpen: boolean;
-  isSettingsOpen: boolean;
   hasHydrated: boolean;
-
-  // Karaoke Mode state
-  karaokeServerUrl: string;
-  karaokeEnabled: boolean;
-  karaokeStatus: KaraokeStatus;
-  karaokeError: string | null;
-  vocalVolume: number; // 0.0 to 1.0 (default 0.0 in Karaoke Mode)
 
   // Actions
   hydrate: () => void;
@@ -84,6 +89,10 @@ interface PlayerState {
   clearQueue: () => void;
   clearRecentlyPlayed: () => void;
   setRecentlyPlayed: (tracks: Track[]) => void;
+
+  setRecommendations: (tracks: Track[]) => void;
+  setIsLoadingRecommendations: (loading: boolean) => void;
+  toggleAutoPlay: () => void;
 
   setIsPlaying: (playing: boolean) => void;
   togglePlay: () => void;
@@ -104,15 +113,6 @@ interface PlayerState {
   toggleNowPlaying: () => void;
   toggleQueue: () => void;
   closeQueue: () => void;
-  openSettings: () => void;
-  closeSettings: () => void;
-
-  // Karaoke actions
-  setKaraokeServerUrl: (url: string) => void;
-  setKaraokeEnabled: (enabled: boolean) => void;
-  toggleKaraokeMode: () => void;
-  setKaraokeStatus: (status: KaraokeStatus, error?: string | null) => void;
-  setVocalVolume: (volume: number) => void;
 }
 
 export const usePlayerStore = create<PlayerState>((set, get) => ({
@@ -120,6 +120,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   queue: [],
   currentIndex: -1,
   recentlyPlayed: [],
+  recommendations: [],
+  isLoadingRecommendations: false,
+  autoPlay: true,
 
   isPlaying: false,
   isLoadingAudio: false,
@@ -132,21 +135,14 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   isNowPlayingOpen: false,
   isQueueOpen: false,
-  isSettingsOpen: false,
   hasHydrated: false,
-
-  karaokeServerUrl: "",
-  karaokeEnabled: false,
-  karaokeStatus: "idle",
-  karaokeError: null,
-  vocalVolume: 0,
 
   hydrate: () => {
     if (get().hasHydrated) return;
     set({
       recentlyPlayed: loadRecentFromStorage(),
       volume: loadVolumeFromStorage(),
-      karaokeServerUrl: getStoredKaraokeUrl(),
+      autoPlay: loadAutoPlayFromStorage(),
       hasHydrated: true,
     });
   },
@@ -191,10 +187,6 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       audioError: null,
       currentTime: 0,
       duration: 0,
-      karaokeEnabled: false,
-      karaokeStatus: "idle",
-      karaokeError: null,
-      vocalVolume: 0,
     });
   },
 
@@ -227,10 +219,6 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       audioError: null,
       currentTime: 0,
       duration: 0,
-      karaokeEnabled: false,
-      karaokeStatus: "idle",
-      karaokeError: null,
-      vocalVolume: 0,
     });
   },
 
@@ -258,10 +246,6 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         isPlaying: false,
         currentTime: 0,
         duration: 0,
-        karaokeEnabled: false,
-        karaokeStatus: "idle",
-        karaokeError: null,
-        vocalVolume: 0,
       });
       return;
     }
@@ -274,10 +258,6 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         currentTrack: nextQueue[nextIdx],
         currentTime: 0,
         duration: 0,
-        karaokeEnabled: false,
-        karaokeStatus: "idle",
-        karaokeError: null,
-        vocalVolume: 0,
       });
     } else if (index < currentIndex) {
       set({ queue: nextQueue, currentIndex: currentIndex - 1 });
@@ -306,6 +286,22 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     set({ recentlyPlayed: trimmed });
   },
 
+  setRecommendations: (recommendations) => set({ recommendations }),
+  setIsLoadingRecommendations: (isLoadingRecommendations) =>
+    set({ isLoadingRecommendations }),
+
+  toggleAutoPlay: () => {
+    const next = !get().autoPlay;
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem(AUTOPLAY_STORAGE_KEY, String(next));
+      } catch {
+        // ignore
+      }
+    }
+    set({ autoPlay: next });
+  },
+
   setIsPlaying: (playing) => set({ isPlaying: playing }),
 
   togglePlay: () => {
@@ -315,21 +311,62 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   },
 
   playNext: () => {
-    const { queue, currentIndex } = get();
-    if (queue.length === 0) return;
-    const nextIndex = currentIndex + 1;
-    if (nextIndex < queue.length) {
-      get().playFromQueue(nextIndex);
-    } else {
-      // End of queue: pause at end
-      set({ isPlaying: false });
+    const {
+      queue,
+      currentIndex,
+      autoPlay,
+      recommendations,
+      currentTrack,
+      recentlyPlayed,
+    } = get();
+
+    // 1. Play next track in manual queue if available
+    if (queue.length > 0 && currentIndex + 1 < queue.length) {
+      get().playFromQueue(currentIndex + 1);
+      return;
     }
+
+    // 2. Auto-Play from recommendations when manual queue ends
+    if (autoPlay && recommendations.length > 0) {
+      const recentIds = new Set(
+        recentlyPlayed.slice(0, 5).map((t) => t.videoId)
+      );
+      if (currentTrack) recentIds.add(currentTrack.videoId);
+
+      const candidate =
+        recommendations.find((t) => !recentIds.has(t.videoId)) ||
+        recommendations.find((t) => t.videoId !== currentTrack?.videoId);
+
+      if (candidate) {
+        const nextQueue = [...queue, candidate];
+        const nextIndex = nextQueue.length - 1;
+        const updatedRecent = [
+          candidate,
+          ...recentlyPlayed.filter((t) => t.videoId !== candidate.videoId),
+        ].slice(0, MAX_RECENT_ITEMS);
+        saveRecentToStorage(updatedRecent);
+
+        set({
+          currentTrack: candidate,
+          queue: nextQueue,
+          currentIndex: nextIndex,
+          recentlyPlayed: updatedRecent,
+          isPlaying: true,
+          isLoadingAudio: true,
+          audioError: null,
+          currentTime: 0,
+          duration: 0,
+        });
+        return;
+      }
+    }
+
+    set({ isPlaying: false });
   },
 
   playPrev: () => {
     const { queue, currentIndex, currentTime } = get();
     if (queue.length === 0) return;
-    // If more than 3 seconds in, restart the current track
     if (currentTime > 3) {
       get().seekTo(0);
       return;
@@ -382,43 +419,4 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     set((s) => ({ isNowPlayingOpen: !s.isNowPlayingOpen, isQueueOpen: false })),
   toggleQueue: () => set((s) => ({ isQueueOpen: !s.isQueueOpen })),
   closeQueue: () => set({ isQueueOpen: false }),
-  openSettings: () => set({ isSettingsOpen: true }),
-  closeSettings: () => set({ isSettingsOpen: false }),
-
-  setKaraokeServerUrl: (url) => {
-    const saved = setStoredKaraokeUrl(url);
-    set({ karaokeServerUrl: saved });
-  },
-
-  setKaraokeEnabled: (enabled) => {
-    if (enabled) {
-      set({
-        karaokeEnabled: true,
-        karaokeStatus: "downloading",
-        karaokeError: null,
-        vocalVolume: 0,
-      });
-    } else {
-      set({
-        karaokeEnabled: false,
-        karaokeStatus: "idle",
-        karaokeError: null,
-        vocalVolume: 0,
-      });
-    }
-  },
-
-  toggleKaraokeMode: () => {
-    const { karaokeEnabled, currentTrack } = get();
-    if (!currentTrack) return;
-    get().setKaraokeEnabled(!karaokeEnabled);
-  },
-
-  setKaraokeStatus: (status, error = null) =>
-    set({ karaokeStatus: status, karaokeError: error }),
-
-  setVocalVolume: (vocalVolume) => {
-    const clamped = Math.min(1, Math.max(0, vocalVolume));
-    set({ vocalVolume: clamped });
-  },
 }));
