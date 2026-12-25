@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+
+# Next.js build outputs
+frontend/.next/
+frontend/out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment variables
+.env
+.env.local
+.env*.local
+*.env
+
+# Python & virtual environments
+__pycache__/
+backend/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+venv/
+.venv/
+backend/venv/
+backend/.venv/
+
+# Karaoke cache & temporary audio files
+backend/cache/
+*.mp3
+*.wav
+*.m4a
+*.webm
+
+# Sensitive YouTube cookies
+cookies.txt
+backend/cookies.txt
+
+# OS & logs
+.DS_Store
+Thumbs.db
+npm-debug.log*
