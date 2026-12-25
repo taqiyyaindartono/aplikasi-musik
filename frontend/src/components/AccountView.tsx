@@ -2,6 +2,12 @@
 
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import {
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+} from "firebase/auth";
+import {
   Check,
   CheckCircle2,
   Cloud,
@@ -22,13 +28,38 @@ import {
   XCircle,
 } from "lucide-react";
 import {
-  getSupabaseClient,
-  isSupabaseConfigured,
-  upsertCloudLibrary,
-} from "@/lib/supabase";
+  getFirebaseAuth,
+  getGoogleProvider,
+  isFirebaseConfigured,
+  saveCloudLibrary,
+} from "@/lib/firebase";
 import { AVATAR_COLORS, useLibraryStore } from "@/store/useLibraryStore";
 import { usePlayerStore } from "@/store/usePlayerStore";
 import { getInitials } from "@/components/AppNavigation";
+
+function mapFirebaseError(err: unknown): string {
+  const code = (err as { code?: string })?.code || "";
+  switch (code) {
+    case "auth/popup-closed-by-user":
+      return "Jendela login Google ditutup sebelum selesai.";
+    case "auth/popup-blocked":
+      return "Popup diblokir browser. Izinkan popup untuk situs ini lalu coba lagi.";
+    case "auth/invalid-credential":
+    case "auth/wrong-password":
+    case "auth/user-not-found":
+      return "Email atau password tidak sesuai.";
+    case "auth/email-already-in-use":
+      return "Email sudah terdaftar. Silakan pilih tab Masuk.";
+    case "auth/weak-password":
+      return "Password terlalu lemah (minimal 6 karakter).";
+    case "auth/invalid-email":
+      return "Format email tidak valid.";
+    case "auth/unauthorized-domain":
+      return "Domain belum terdaftar di Firebase Authentication → Authorized domains.";
+    default:
+      return (err as Error)?.message || "Autentikasi gagal.";
+  }
+}
 
 export function AccountView() {
   const authUser = useLibraryStore((s) => s.authUser);
@@ -73,75 +104,52 @@ export function AccountView() {
   }, [profile.displayName]);
 
   const handleGoogleLogin = async () => {
-    const supabase = getSupabaseClient();
-    if (!supabase) return;
+    const auth = getFirebaseAuth();
+    if (!auth) return;
     setAuthLoading(true);
     setAuthFeedback(null);
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: window.location.origin,
-      },
-    });
-    if (error) {
-      setAuthFeedback({ ok: false, message: error.message });
+    try {
+      await signInWithPopup(auth, getGoogleProvider());
+      setAuthFeedback({ ok: true, message: "Berhasil masuk dengan Google!" });
+    } catch (err) {
+      setAuthFeedback({ ok: false, message: mapFirebaseError(err) });
+    } finally {
       setAuthLoading(false);
     }
   };
 
   const handleEmailAuth = async (e: FormEvent) => {
     e.preventDefault();
-    const supabase = getSupabaseClient();
-    if (!supabase) return;
+    const auth = getFirebaseAuth();
+    if (!auth) return;
 
     setAuthLoading(true);
     setAuthFeedback(null);
 
     try {
       if (authMode === "login") {
-        const { error } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
-          password,
-        });
-        if (error) throw error;
+        await signInWithEmailAndPassword(auth, email.trim(), password);
         setAuthFeedback({ ok: true, message: "Berhasil masuk!" });
-        setEmail("");
-        setPassword("");
       } else {
-        const { data, error } = await supabase.auth.signUp({
-          email: email.trim(),
-          password,
+        await createUserWithEmailAndPassword(auth, email.trim(), password);
+        setAuthFeedback({
+          ok: true,
+          message: "Akun berhasil dibuat & langsung masuk!",
         });
-        if (error) throw error;
-        if (data.session) {
-          setAuthFeedback({
-            ok: true,
-            message: "Akun berhasil dibuat & langsung masuk!",
-          });
-        } else {
-          setAuthFeedback({
-            ok: true,
-            message:
-              "Pendaftaran berhasil! Cek inbox email kamu untuk konfirmasi akun.",
-          });
-        }
-        setEmail("");
-        setPassword("");
       }
+      setEmail("");
+      setPassword("");
     } catch (err) {
-      setAuthFeedback({
-        ok: false,
-        message: (err as Error)?.message || "Autentikasi gagal.",
-      });
+      setAuthFeedback({ ok: false, message: mapFirebaseError(err) });
     } finally {
       setAuthLoading(false);
     }
   };
 
   const handleLogout = async () => {
-    const supabase = getSupabaseClient();
-    if (!supabase) return;
-    await supabase.auth.signOut();
+    const auth = getFirebaseAuth();
+    if (!auth) return;
+    await signOut(auth);
     setAuthFeedback(null);
   };
 
@@ -149,12 +157,12 @@ export function AccountView() {
     if (!authUser) return;
     try {
       setSyncStatus("syncing", null);
-      await upsertCloudLibrary(authUser.id, buildCloudPayload());
+      await saveCloudLibrary(authUser.id, buildCloudPayload());
       setSyncStatus("synced", null, new Date().toISOString());
     } catch (err) {
       setSyncStatus(
         "error",
-        (err as Error)?.message || "Gagal sinkronisasi ke cloud."
+        (err as Error)?.message || "Gagal sinkronisasi ke Firestore."
       );
     }
   };
@@ -211,7 +219,7 @@ export function AccountView() {
         </h1>
         <p className="mt-1 text-xs sm:text-sm text-zinc-400">
           Masuk untuk menyinkronkan Playlist, Lagu Disukai, dan Riwayat Putar ke
-          cloud di semua perangkat.
+          Firebase Firestore di semua perangkat.
         </p>
       </div>
 
@@ -240,9 +248,9 @@ export function AccountView() {
         </div>
       </div>
 
-      {/* 1. Supabase Auth & Cloud Sync Card */}
+      {/* 1. Firebase Auth & Cloud Firestore Sync Card */}
       <section className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5 sm:p-6 space-y-5">
-        {!isSupabaseConfigured ? (
+        {!isFirebaseConfigured ? (
           <div className="flex items-start gap-3 rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 text-xs text-amber-200">
             <CloudOff className="h-5 w-5 shrink-0 text-amber-400 mt-0.5" />
             <div className="space-y-1">
@@ -250,12 +258,10 @@ export function AccountView() {
                 Mode Tamu (Lokal) Aktif
               </p>
               <p className="text-amber-200/80 leading-relaxed">
-                Tambahkan{" "}
-                <span className="font-mono">NEXT_PUBLIC_SUPABASE_URL</span> dan{" "}
-                <span className="font-mono">NEXT_PUBLIC_SUPABASE_ANON_KEY</span>{" "}
-                di Environment Variables Vercel (serta jalankan{" "}
-                <span className="font-mono">frontend/supabase_schema.sql</span>)
-                untuk mengaktifkan Login Google/Email &amp; Cloud Sync.
+                Tambahkan environment variables{" "}
+                <span className="font-mono">NEXT_PUBLIC_FIREBASE_*</span> di
+                Vercel untuk mengaktifkan Login Google/Email &amp; sinkronisasi
+                Cloud Firestore.
               </p>
             </div>
           </div>
@@ -288,7 +294,7 @@ export function AccountView() {
                         ? "Menyinkronkan..."
                         : syncStatus === "error"
                           ? "Sync Error"
-                          : "Cloud Sync"}
+                          : "Firestore Sync"}
                     </span>
                   </div>
                   <p className="truncate text-xs text-zinc-400 mt-0.5">
@@ -348,7 +354,7 @@ export function AccountView() {
                 </h2>
                 <p className="text-xs text-zinc-400">
                   Simpan &amp; sinkronkan koleksi musikmu otomatis lewat
-                  Supabase
+                  Firebase
                 </p>
               </div>
             </div>

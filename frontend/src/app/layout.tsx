@@ -9,7 +9,7 @@ import { PwaRegister } from "@/components/PwaRegister";
 import { AppNavigation } from "@/components/AppNavigation";
 import { PlaylistModals } from "@/components/PlaylistModals";
 import { HistoryBackController } from "@/components/HistoryBackController";
-import { SupabaseSyncProvider } from "@/components/SupabaseSyncProvider";
+import { FirebaseSyncProvider } from "@/components/FirebaseSyncProvider";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -78,7 +78,7 @@ export default function RootLayout({
         <AppNavigation />
         <div className="md:pl-64 min-h-screen">{children}</div>
         <HistoryBackController />
-        <SupabaseSyncProvider />
+        <FirebaseSyncProvider />
         <PwaRegister />
         <AudioEngine />
         <MiniPlayer />
