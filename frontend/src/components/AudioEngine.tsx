@@ -4,10 +4,62 @@ import { useCallback, useEffect, useRef } from "react";
 import {
   getKaraokeStatus,
   getKaraokeStemUrl,
-  getStreamUrl,
   triggerKaraokeProcess,
 } from "@/lib/api";
 import { registerSeekHandler, usePlayerStore } from "@/store/usePlayerStore";
+
+// Minimal TypeScript declarations for YouTube IFrame Player API
+interface YTPlayerInstance {
+  loadVideoById: (
+    videoId: string | { videoId: string; startSeconds?: number }
+  ) => void;
+  playVideo: () => void;
+  pauseVideo: () => void;
+  stopVideo: () => void;
+  seekTo: (seconds: number, allowSeekAhead: boolean) => void;
+  setVolume: (volume: number) => void;
+  mute: () => void;
+  unMute: () => void;
+  getCurrentTime: () => number;
+  getDuration: () => number;
+  getPlayerState: () => number;
+  destroy: () => void;
+}
+
+interface YTNamespace {
+  Player: new (
+    element: HTMLElement | string,
+    options: {
+      height?: string | number;
+      width?: string | number;
+      videoId?: string;
+      playerVars?: Record<string, string | number>;
+      events?: {
+        onReady?: (event: { target: YTPlayerInstance }) => void;
+        onStateChange?: (event: {
+          data: number;
+          target: YTPlayerInstance;
+        }) => void;
+        onError?: (event: { data: number }) => void;
+      };
+    }
+  ) => YTPlayerInstance;
+  PlayerState: {
+    UNSTARTED: number;
+    ENDED: number;
+    PLAYING: number;
+    PAUSED: number;
+    BUFFERING: number;
+    CUED: number;
+  };
+}
+
+declare global {
+  interface Window {
+    YT?: YTNamespace;
+    onYouTubeIframeAPIReady?: () => void;
+  }
+}
 
 interface KaraokeAudioRig {
   videoId: string;
@@ -23,8 +75,26 @@ interface KaraokeAudioRig {
   cleanup: () => void;
 }
 
+function getYouTubeErrorMessage(code: number): string {
+  switch (code) {
+    case 2:
+      return "ID video YouTube tidak valid.";
+    case 5:
+      return "Pemutar HTML5 mengalami kendala pada lagu ini.";
+    case 100:
+      return "Lagu tidak ditemukan atau telah dihapus dari YouTube.";
+    case 101:
+    case 150:
+      return "Pemilik hak cipta membatasi pemutaran embed untuk lagu ini. Coba versi lain.";
+    default:
+      return "Gagal memutar audio dari YouTube. Coba lagu lainnya.";
+  }
+}
+
 export function AudioEngine() {
-  const standardAudioRef = useRef<HTMLAudioElement | null>(null);
+  const ytContainerRef = useRef<HTMLDivElement | null>(null);
+  const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
+  const ytReadyRef = useRef<boolean>(false);
   const currentVideoIdRef = useRef<string | null>(null);
   const karaokeRigRef = useRef<KaraokeAudioRig | null>(null);
 
@@ -70,7 +140,142 @@ export function AudioEngine() {
     hydrate();
   }, [hydrate]);
 
-  // Register imperative seek callback (routes to Karaoke dual-track or Standard audio)
+  // Load YouTube IFrame Player API script and initialize hidden 1x1 player
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let mounted = true;
+
+    const initPlayer = () => {
+      if (!mounted || !ytContainerRef.current || ytPlayerRef.current) return;
+      if (!window.YT || !window.YT.Player) return;
+
+      ytPlayerRef.current = new window.YT.Player(ytContainerRef.current, {
+        height: "1",
+        width: "1",
+        playerVars: {
+          autoplay: 1,
+          controls: 0,
+          disablekb: 1,
+          fs: 0,
+          iv_load_policy: 3,
+          modestbranding: 1,
+          rel: 0,
+          playsinline: 1,
+          origin: window.location.origin,
+        },
+        events: {
+          onReady: (event) => {
+            if (!mounted) return;
+            ytReadyRef.current = true;
+            const player = event.target;
+            const state = usePlayerStore.getState();
+
+            player.setVolume(Math.round(state.volume * 100));
+            if (state.isMuted || state.volume === 0) {
+              player.mute();
+            } else {
+              player.unMute();
+            }
+
+            // If user already picked a track before API finished loading
+            if (
+              state.currentTrack &&
+              !(state.karaokeEnabled && state.karaokeStatus === "ready")
+            ) {
+              currentVideoIdRef.current = state.currentTrack.videoId;
+              player.loadVideoById(state.currentTrack.videoId);
+              if (!state.isPlaying) {
+                player.pauseVideo();
+              }
+            }
+          },
+          onStateChange: (event) => {
+            if (!mounted) return;
+            // Ignore YT events while Karaoke dual-stem rig owns playback
+            if (karaokeRigRef.current) {
+              if (event.data === 1) {
+                event.target.pauseVideo();
+              }
+              return;
+            }
+
+            const stateCode = event.data;
+            const YTState = window.YT?.PlayerState;
+            const ENDED = YTState?.ENDED ?? 0;
+            const PLAYING = YTState?.PLAYING ?? 1;
+            const PAUSED = YTState?.PAUSED ?? 2;
+            const BUFFERING = YTState?.BUFFERING ?? 3;
+
+            if (stateCode === BUFFERING) {
+              setIsLoadingAudio(true);
+            } else if (stateCode === PLAYING) {
+              setIsLoadingAudio(false);
+              setAudioError(null);
+              const dur = event.target.getDuration();
+              if (Number.isFinite(dur) && dur > 0) {
+                setDuration(dur);
+              }
+            } else if (stateCode === PAUSED) {
+              setIsLoadingAudio(false);
+            } else if (stateCode === ENDED) {
+              setIsLoadingAudio(false);
+              playNext();
+            }
+          },
+          onError: (event) => {
+            if (!mounted || karaokeRigRef.current) return;
+            setIsLoadingAudio(false);
+            setIsPlaying(false);
+            setAudioError(getYouTubeErrorMessage(event.data));
+          },
+        },
+      });
+    };
+
+    if (window.YT && window.YT.Player) {
+      initPlayer();
+    } else {
+      const prevReady = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        if (typeof prevReady === "function") prevReady();
+        initPlayer();
+      };
+
+      if (
+        !document.querySelector(
+          'script[src="https://www.youtube.com/iframe_api"]'
+        )
+      ) {
+        const script = document.createElement("script");
+        script.src = "https://www.youtube.com/iframe_api";
+        script.async = true;
+        document.head.appendChild(script);
+      }
+    }
+
+    return () => {
+      mounted = false;
+      destroyKaraokeRig();
+      if (ytPlayerRef.current) {
+        try {
+          ytPlayerRef.current.destroy();
+        } catch {
+          // ignore destroy errors
+        }
+        ytPlayerRef.current = null;
+        ytReadyRef.current = false;
+      }
+    };
+  }, [
+    destroyKaraokeRig,
+    playNext,
+    setAudioError,
+    setDuration,
+    setIsLoadingAudio,
+    setIsPlaying,
+  ]);
+
+  // Register imperative seek callback (routes to Karaoke dual-track or YT.Player)
   useEffect(() => {
     registerSeekHandler((time: number) => {
       const rig = karaokeRigRef.current;
@@ -85,37 +290,37 @@ export function AudioEngine() {
         return;
       }
 
-      const audio = standardAudioRef.current;
-      if (!audio) return;
-      if (Number.isFinite(audio.duration) && audio.duration > 0) {
-        audio.currentTime = Math.min(Math.max(0, time), audio.duration);
-      } else {
-        audio.currentTime = Math.max(0, time);
+      const yt = ytPlayerRef.current;
+      if (!yt || !ytReadyRef.current) return;
+      try {
+        const dur = yt.getDuration();
+        const clamped =
+          Number.isFinite(dur) && dur > 0
+            ? Math.min(Math.max(0, time), dur)
+            : Math.max(0, time);
+        yt.seekTo(clamped, true);
+      } catch {
+        // ignore seek errors while player is uninitialized
       }
     });
     return () => registerSeekHandler(null);
   }, []);
 
-  // Cleanup everything on unmount
+  // Load new track into YT.Player whenever currentTrack changes
   useEffect(() => {
-    return () => {
-      destroyKaraokeRig();
-    };
-  }, [destroyKaraokeRig]);
-
-  // Load new standard stream whenever currentTrack changes
-  useEffect(() => {
-    const audio = standardAudioRef.current;
-    if (!audio) return;
-
     // Always destroy any previous karaoke audio rig on track change
     destroyKaraokeRig();
 
+    const yt = ytPlayerRef.current;
     if (!currentTrack) {
       currentVideoIdRef.current = null;
-      audio.pause();
-      audio.removeAttribute("src");
-      audio.load();
+      if (yt && ytReadyRef.current) {
+        try {
+          yt.stopVideo();
+        } catch {
+          // ignore
+        }
+      }
       return;
     }
 
@@ -124,22 +329,49 @@ export function AudioEngine() {
 
     setIsLoadingAudio(true);
     setAudioError(null);
-    audio.src = getStreamUrl(currentTrack.videoId);
-    audio.load();
 
-    if (usePlayerStore.getState().isPlaying) {
-      audio.play().catch(() => {
-        setIsPlaying(false);
+    if (yt && ytReadyRef.current) {
+      try {
+        yt.loadVideoById(currentTrack.videoId);
+        if (!usePlayerStore.getState().isPlaying) {
+          yt.pauseVideo();
+        }
+      } catch {
         setIsLoadingAudio(false);
-      });
+        setAudioError("Gagal memuat video YouTube.");
+      }
     }
-  }, [
-    currentTrack,
-    destroyKaraokeRig,
-    setAudioError,
-    setIsLoadingAudio,
-    setIsPlaying,
-  ]);
+  }, [currentTrack, destroyKaraokeRig, setAudioError, setIsLoadingAudio]);
+
+  // 250ms polling loop for YT.Player currentTime & duration (smooth seek bar & LRCLIB lyrics)
+  useEffect(() => {
+    if (!currentTrack || isKaraokeActive) return;
+
+    const timer = setInterval(() => {
+      const yt = ytPlayerRef.current;
+      if (!yt || !ytReadyRef.current || karaokeRigRef.current) return;
+      try {
+        const dur = yt.getDuration();
+        if (Number.isFinite(dur) && dur > 0) {
+          if (Math.abs(usePlayerStore.getState().duration - dur) > 0.25) {
+            setDuration(dur);
+          }
+        }
+        const playerState = yt.getPlayerState();
+        const PLAYING = window.YT?.PlayerState?.PLAYING ?? 1;
+        if (playerState === PLAYING) {
+          const t = yt.getCurrentTime();
+          if (Number.isFinite(t) && t >= 0) {
+            setCurrentTime(t);
+          }
+        }
+      } catch {
+        // ignore transient iframe read errors
+      }
+    }, 250);
+
+    return () => clearInterval(timer);
+  }, [currentTrack, isKaraokeActive, setCurrentTime, setDuration]);
 
   // Karaoke Process Trigger + 3-Second Polling Effect
   useEffect(() => {
@@ -205,28 +437,25 @@ export function AudioEngine() {
 
   // Dual-Stem Web Audio API Engine Lifecycle when Karaoke becomes Ready / Disabled
   useEffect(() => {
-    const standardAudio = standardAudioRef.current;
+    const yt = ytPlayerRef.current;
 
-    // If Karaoke is NOT active, tear down any existing Karaoke rig and hand back to Standard Audio
+    // If Karaoke is NOT active, tear down any existing Karaoke rig and hand back to YT.Player
     if (!isKaraokeActive || !currentTrack) {
       const resumeFromKaraoke = destroyKaraokeRig();
       if (
         resumeFromKaraoke !== null &&
-        standardAudio &&
+        yt &&
+        ytReadyRef.current &&
         currentTrack &&
         currentVideoIdRef.current === currentTrack.videoId
       ) {
-        if (
-          Number.isFinite(standardAudio.duration) &&
-          standardAudio.duration > 0
-        ) {
-          standardAudio.currentTime = Math.min(
-            resumeFromKaraoke,
-            standardAudio.duration
-          );
-        }
-        if (usePlayerStore.getState().isPlaying) {
-          standardAudio.play().catch(() => setIsPlaying(false));
+        try {
+          yt.seekTo(resumeFromKaraoke, true);
+          if (usePlayerStore.getState().isPlaying) {
+            yt.playVideo();
+          }
+        } catch {
+          // ignore
         }
       }
       return;
@@ -235,13 +464,18 @@ export function AudioEngine() {
     // Already running a rig for this exact videoId
     if (karaokeRigRef.current?.videoId === currentTrack.videoId) return;
 
-    // Pause standard audio and capture exact playback position
+    // Pause YT.Player immediately so there is never double audio
     let resumeTime = usePlayerStore.getState().currentTime;
-    if (standardAudio) {
-      if (Number.isFinite(standardAudio.currentTime)) {
-        resumeTime = standardAudio.currentTime;
+    if (yt && ytReadyRef.current) {
+      try {
+        const ytTime = yt.getCurrentTime();
+        if (Number.isFinite(ytTime) && ytTime >= 0) {
+          resumeTime = ytTime;
+        }
+        yt.pauseVideo();
+      } catch {
+        // ignore
       }
-      standardAudio.pause();
     }
 
     setIsLoadingAudio(true);
@@ -289,6 +523,15 @@ export function AudioEngine() {
     const tryStartBoth = async () => {
       if (disposed || !noVocalsReady || !vocalsReady || rig.isReady) return;
       rig.isReady = true;
+
+      // Double-check YT.Player stays paused
+      if (ytPlayerRef.current && ytReadyRef.current) {
+        try {
+          ytPlayerRef.current.pauseVideo();
+        } catch {
+          // ignore
+        }
+      }
 
       const dur = noVocalsEl.duration;
       if (Number.isFinite(dur) && dur > 0) {
@@ -449,7 +692,6 @@ export function AudioEngine() {
     vocalsEl.load();
 
     return () => {
-      // Cleanup handled explicitly when dependencies change
       if (karaokeRigRef.current === rig) {
         karaokeRigRef.current = null;
       }
@@ -473,7 +715,6 @@ export function AudioEngine() {
     if (rig) {
       if (!rig.isReady) return;
       if (isPlaying) {
-        // Re-align before resuming
         rig.vocalsEl.currentTime = rig.noVocalsEl.currentTime;
         const resumePlayback = async () => {
           try {
@@ -493,19 +734,17 @@ export function AudioEngine() {
       return;
     }
 
-    const audio = standardAudioRef.current;
-    if (!audio || !currentTrack) return;
+    const yt = ytPlayerRef.current;
+    if (!yt || !ytReadyRef.current || !currentTrack) return;
 
-    if (isPlaying) {
-      if (audio.paused) {
-        audio.play().catch(() => {
-          setIsPlaying(false);
-        });
+    try {
+      if (isPlaying) {
+        yt.playVideo();
+      } else {
+        yt.pauseVideo();
       }
-    } else {
-      if (!audio.paused) {
-        audio.pause();
-      }
+    } catch {
+      // ignore transient state errors
     }
   }, [isPlaying, currentTrack, isKaraokeActive, setIsPlaying]);
 
@@ -517,10 +756,18 @@ export function AudioEngine() {
       rig.masterGain.gain.setTargetAtTime(targetVol, rig.ctx.currentTime, 0.015);
     }
 
-    const audio = standardAudioRef.current;
-    if (audio) {
-      audio.volume = targetVol;
-      audio.muted = isMuted;
+    const yt = ytPlayerRef.current;
+    if (yt && ytReadyRef.current) {
+      try {
+        yt.setVolume(Math.round(volume * 100));
+        if (isMuted || volume === 0) {
+          yt.mute();
+        } else {
+          yt.unMute();
+        }
+      } catch {
+        // ignore
+      }
     }
   }, [volume, isMuted]);
 
@@ -644,45 +891,13 @@ export function AudioEngine() {
     }
   }, [currentTrack, isPlaying, duration, currentTime]);
 
+  // Hidden 1x1 px YouTube IFrame container (not display:none so browsers allow playback)
   return (
-    <audio
-      ref={standardAudioRef}
-      preload="auto"
-      onTimeUpdate={(e) => {
-        if (karaokeRigRef.current) return;
-        setCurrentTime(e.currentTarget.currentTime);
-      }}
-      onLoadedMetadata={(e) => {
-        if (karaokeRigRef.current) return;
-        const dur = e.currentTarget.duration;
-        if (Number.isFinite(dur)) setDuration(dur);
-      }}
-      onDurationChange={(e) => {
-        if (karaokeRigRef.current) return;
-        const dur = e.currentTarget.duration;
-        if (Number.isFinite(dur)) setDuration(dur);
-      }}
-      onWaiting={() => {
-        if (!karaokeRigRef.current) setIsLoadingAudio(true);
-      }}
-      onCanPlay={() => {
-        if (!karaokeRigRef.current) setIsLoadingAudio(false);
-      }}
-      onPlaying={() => {
-        if (!karaokeRigRef.current) {
-          setIsLoadingAudio(false);
-          setAudioError(null);
-        }
-      }}
-      onEnded={() => {
-        if (!karaokeRigRef.current) playNext();
-      }}
-      onError={() => {
-        if (karaokeRigRef.current) return;
-        setIsLoadingAudio(false);
-        setIsPlaying(false);
-        setAudioError("Gagal memuat audio stream. Pastikan backend aktif.");
-      }}
-    />
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed bottom-0 left-0 h-px w-px overflow-hidden opacity-0"
+    >
+      <div ref={ytContainerRef} />
+    </div>
   );
 }
