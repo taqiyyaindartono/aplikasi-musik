@@ -12,7 +12,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import { API_URL, normalizeServerUrl, testKaraokeServer } from "@/lib/api";
+import { normalizeServerUrl, testKaraokeServer } from "@/lib/api";
 import { usePlayerStore } from "@/store/usePlayerStore";
 
 export function KaraokeSettingsModal() {
@@ -70,7 +70,7 @@ export function KaraokeSettingsModal() {
     setTesting(true);
     setTestResult(null);
     try {
-      const target = normalizeServerUrl(inputUrl) || API_URL;
+      const target = normalizeServerUrl(inputUrl);
       const result = await testKaraokeServer(target);
       setTestResult({ ok: result.ok, message: result.message });
     } catch {
@@ -104,7 +104,7 @@ export function KaraokeSettingsModal() {
                 Pengaturan Server Karaoke
               </h2>
               <p className="text-xs text-zinc-400">
-                Mode Hybrid: Search/Stream di Render, Karaoke AI di Colab GPU
+                Search &amp; Stream berjalan di Vercel; Mode Karaoke AI di Google Colab GPU
               </p>
             </div>
           </div>
@@ -139,8 +139,11 @@ export function KaraokeSettingsModal() {
               className="w-full rounded-xl border border-white/10 bg-white/[0.05] px-3.5 py-2.5 font-mono text-xs sm:text-sm text-white placeholder:text-zinc-500 focus:border-emerald-500/60 focus:bg-white/[0.08] focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
             <p className="mt-1.5 text-[11px] text-zinc-500">
-              Jika kosong, otomatis menggunakan backend default:{" "}
-              <span className="font-mono text-zinc-400">{API_URL}</span>
+              Disimpan lokal di browser ({" "}
+              <span className="font-mono text-zinc-400">
+                vocastream_karaoke_url
+              </span>{" "}
+              ). Hanya diperlukan saat menggunakan Mode Karaoke AI.
             </p>
           </div>
 

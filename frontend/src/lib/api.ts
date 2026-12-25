@@ -1,8 +1,11 @@
 import { KaraokeStatusResponse, Track } from "@/types/music";
 
-export const API_URL = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
-).replace(/\/+$/, "");
+// Empty string means same-origin relative requests (/api/py/search, /api/py/stream/{id})
+// powered by Vercel Python Serverless Functions (api/index.py).
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "").replace(
+  /\/+$/,
+  ""
+);
 
 export const KARAOKE_URL_STORAGE_KEY = "vocastream_karaoke_url";
 
@@ -38,19 +41,19 @@ export function setStoredKaraokeUrl(url: string): string {
 }
 
 /**
- * Returns the active Karaoke Server URL:
- * Uses `vocastream_karaoke_url` from localStorage if set, otherwise falls back to NEXT_PUBLIC_API_URL.
+ * Returns the configured Karaoke Server URL (Google Colab GPU / Cloudflare Tunnel).
+ * Falls back to NEXT_PUBLIC_API_URL only if explicitly provided.
  */
 export function getKaraokeApiUrl(): string {
   return getStoredKaraokeUrl() || API_URL;
 }
 
-/** Standard music stream always uses main backend (Render / NEXT_PUBLIC_API_URL). */
+/** Standard music stream uses same-origin Vercel Python API (/api/py/stream/{videoId}). */
 export function getStreamUrl(videoId: string): string {
-  return `${API_URL}/api/stream/${encodeURIComponent(videoId)}`;
+  return `${API_URL}/api/py/stream/${encodeURIComponent(videoId)}`;
 }
 
-/** Karaoke stems use the configured Karaoke Server URL (Colab GPU or fallback). */
+/** Karaoke stems use the configured Karaoke Server URL (Colab GPU). */
 export function getKaraokeStemUrl(
   videoId: string,
   stem: "vocals" | "no_vocals"
@@ -67,14 +70,20 @@ export async function testKaraokeServer(
   karaokeAvailable?: boolean;
   gpu?: string | null;
 }> {
-  const baseUrl = normalizeServerUrl(rawUrl) || API_URL;
+  const baseUrl = normalizeServerUrl(rawUrl);
+  if (!baseUrl) {
+    return {
+      ok: false,
+      message:
+        "Masukkan URL Server Karaoke (misal https://xxxx.trycloudflare.com dari Google Colab) terlebih dahulu.",
+    };
+  }
 
   const tryEndpoint = async (path: string) => {
-    const res = await fetch(`${baseUrl}${path}`, {
+    return fetch(`${baseUrl}${path}`, {
       method: "GET",
       signal,
     });
-    return res;
   };
 
   try {
@@ -101,7 +110,7 @@ export async function testKaraokeServer(
         ok: false,
         karaokeAvailable: false,
         message:
-          "Server terhubung, tetapi Demucs belum terpasang (mode Render ringan). Gunakan URL Google Colab GPU.",
+          "Server terhubung, tetapi Demucs belum terpasang. Gunakan URL Google Colab GPU.",
       };
     }
 
@@ -130,6 +139,12 @@ export async function triggerKaraokeProcess(
   signal?: AbortSignal
 ): Promise<KaraokeStatusResponse> {
   const karaokeBase = getKaraokeApiUrl();
+  if (!karaokeBase) {
+    throw new Error(
+      "URL Server Karaoke belum diatur. Nyalakan Google Colab GPU lalu tempel URL Cloudflare Tunnel di menu Pengaturan."
+    );
+  }
+
   let res: Response;
   try {
     res = await fetch(
@@ -164,6 +179,12 @@ export async function getKaraokeStatus(
   signal?: AbortSignal
 ): Promise<KaraokeStatusResponse> {
   const karaokeBase = getKaraokeApiUrl();
+  if (!karaokeBase) {
+    throw new Error(
+      "URL Server Karaoke belum diatur. Atur URL Google Colab di menu Pengaturan."
+    );
+  }
+
   let res: Response;
   try {
     res = await fetch(
@@ -190,6 +211,7 @@ export async function getKaraokeStatus(
   return res.json();
 }
 
+/** Search songs via same-origin Vercel Python API (/api/py/search). */
 export async function searchTracks(
   query: string,
   signal?: AbortSignal
@@ -198,7 +220,7 @@ export async function searchTracks(
   if (!trimmed) return [];
 
   const res = await fetch(
-    `${API_URL}/api/search?q=${encodeURIComponent(trimmed)}`,
+    `${API_URL}/api/py/search?q=${encodeURIComponent(trimmed)}`,
     { signal }
   );
 

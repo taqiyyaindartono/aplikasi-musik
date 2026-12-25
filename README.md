@@ -21,12 +21,11 @@ Aplikasi web pemutar musik pribadi bebas iklan & **AI Karaoke** dengan struktur 
 
 ---
 
-## Arsitektur Hybrid Gratis (Rekomendasi)
+## Arsitektur Serverless + GPU Gratis (Rekomendasi)
 
 | Komponen | Platform | Fungsi |
 | :--- | :--- | :--- |
-| **Frontend (PWA)** | Vercel (Gratis) | UI pemutar musik, lirik LRCLIB, Web Audio dual-stem player |
-| **Backend Utama** | Render.com Free (512 MB RAM) | Pencarian lagu (`/api/search`) & streaming audio (`/api/stream`), ringan tanpa PyTorch/Demucs (`requirements-render.txt`) |
+| **Frontend + API Search/Stream** | Vercel (Gratis, 1 klik) | Next.js PWA + Python Serverless Function (`frontend/api/index.py` → `/api/py/search`, `/api/py/stream/{id}` 302 redirect, tanpa `NEXT_PUBLIC_API_URL` & bebas CORS) |
 | **Server Karaoke GPU** | Google Colab T4 GPU (On-Demand) | Pemisahan vokal AI `demucs --device cuda` via Cloudflare Tunnel (`colab/README_COLAB.md`), diatur langsung lewat ikon ⚙️ di aplikasi |
 
 ---

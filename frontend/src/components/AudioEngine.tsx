@@ -648,7 +648,6 @@ export function AudioEngine() {
     <audio
       ref={standardAudioRef}
       preload="auto"
-      crossOrigin="anonymous"
       onTimeUpdate={(e) => {
         if (karaokeRigRef.current) return;
         setCurrentTime(e.currentTarget.currentTime);
