@@ -146,6 +146,8 @@ export function AppNavigation() {
                       <img
                         src={pl.tracks[0].thumbnail}
                         alt={pl.name}
+                        loading="lazy"
+                        decoding="async"
                         className="h-full w-full object-cover"
                       />
                     ) : (
@@ -191,7 +193,7 @@ export function AppNavigation() {
       {/* Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Navigasi utama"
-        className="md:hidden fixed inset-x-0 bottom-0 z-40 h-16 border-t border-white/10 bg-[#0A0A0F]/95 backdrop-blur-2xl"
+        className="md:hidden fixed inset-x-0 bottom-0 z-40 h-16 border-t border-zinc-800 bg-zinc-950"
       >
         <div className="grid h-full grid-cols-4 items-center px-2">
           {NAV_ITEMS.map((item) => {

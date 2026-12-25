@@ -48,7 +48,7 @@ export function MiniPlayer() {
     duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
   return (
-    <div className="fixed bottom-[70px] left-2 right-2 md:bottom-0 md:left-0 md:right-0 z-40 overflow-hidden rounded-2xl md:rounded-none border border-white/12 md:border-x-0 md:border-b-0 bg-[#12121A]/95 md:bg-[#0D0D12]/95 backdrop-blur-2xl shadow-[0_-10px_35px_rgba(0,0,0,0.65)]">
+    <div className="fixed bottom-[70px] left-2 right-2 md:bottom-0 md:left-0 md:right-0 z-40 overflow-hidden rounded-2xl md:rounded-none border border-zinc-800 md:border-x-0 md:border-b-0 bg-zinc-900 md:bg-zinc-950 shadow-xl">
       {/* Top thin progress bar */}
       <div className="h-[2.5px] w-full bg-white/10">
         <div
@@ -69,7 +69,9 @@ export function MiniPlayer() {
               <img
                 src={currentTrack.thumbnail}
                 alt={currentTrack.title}
-                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-cover"
               />
             )}
             <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity">

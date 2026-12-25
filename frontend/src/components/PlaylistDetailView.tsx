@@ -91,6 +91,8 @@ export function PlaylistDetailView() {
             <img
               src={tracks[0].thumbnail}
               alt={title}
+              loading="lazy"
+              decoding="async"
               className="h-full w-full object-cover"
             />
           ) : (

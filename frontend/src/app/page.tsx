@@ -112,15 +112,8 @@ export default function HomePage() {
   };
 
   return (
-    <div className="relative min-h-screen pb-44 md:pb-28">
-      {/* Subtle atmospheric top glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 h-[380px] bg-[radial-gradient(ellipse_at_top,_rgba(16,185,129,0.13),_transparent_65%)]"
-      />
-
-      {/* Clean Mobile Top Brand Bar */}
-      <header className="md:hidden sticky top-0 z-30 flex items-center justify-between border-b border-white/[0.06] bg-[#09090C]/85 px-4 py-3 backdrop-blur-2xl">
+    <div className="relative min-h-screen pb-44 md:pb-28 bg-zinc-950">
+      <header className="md:hidden sticky top-0 z-30 flex items-center justify-between border-b border-zinc-800 bg-zinc-950 px-4 py-3">
         <button
           type="button"
           onClick={() => setActiveTab("home")}
@@ -194,6 +187,8 @@ export default function HomePage() {
                         <img
                           src={pl.tracks[0].thumbnail}
                           alt={pl.name}
+                          loading="lazy"
+                          decoding="async"
                           className="h-full w-full object-cover"
                         />
                       ) : (
@@ -300,11 +295,11 @@ export default function HomePage() {
                             <img
                               src={track.thumbnail}
                               alt={track.title}
-                              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                               loading="lazy"
+                              decoding="async"
+                              className="h-full w-full object-cover"
                             />
                           )}
-                          {/* Quick overlay actions */}
                           <div className="absolute top-2 right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                             <button
                               type="button"
@@ -313,7 +308,7 @@ export default function HomePage() {
                                 toggleLike(track);
                               }}
                               aria-label="Sukai"
-                              className={`flex h-7 w-7 items-center justify-center rounded-full bg-black/65 backdrop-blur-md transition-colors cursor-pointer ${
+                              className={`flex h-7 w-7 items-center justify-center rounded-full bg-zinc-950/85 transition-colors cursor-pointer ${
                                 liked ? "text-rose-400" : "text-white"
                               }`}
                             >
@@ -330,7 +325,7 @@ export default function HomePage() {
                                 openAddToPlaylist(track);
                               }}
                               aria-label="Tambah ke Playlist"
-                              className="flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-md hover:bg-emerald-500 hover:text-zinc-950 transition-colors cursor-pointer"
+                              className="flex h-7 w-7 items-center justify-center rounded-full bg-zinc-950/85 text-white hover:bg-emerald-500 hover:text-zinc-950 transition-colors cursor-pointer"
                             >
                               <Plus className="h-3.5 w-3.5" />
                             </button>
@@ -606,7 +601,9 @@ export default function HomePage() {
                           <img
                             src={pl.tracks[0].thumbnail}
                             alt={pl.name}
-                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                            loading="lazy"
+                            decoding="async"
+                            className="h-full w-full object-cover"
                           />
                         ) : (
                           <ListMusic className="h-12 w-12 text-zinc-600" />

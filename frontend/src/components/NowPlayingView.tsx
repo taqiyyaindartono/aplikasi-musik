@@ -72,22 +72,8 @@ export function NowPlayingView() {
   if (!isNowPlayingOpen || !currentTrack) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-[#08080B] text-white animate-slide-up overflow-hidden">
-      {/* Ambient blurred album art backdrop */}
-      {currentTrack.thumbnail && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 scale-125 bg-cover bg-center opacity-30 blur-3xl transition-all duration-700"
-          style={{ backgroundImage: `url(${currentTrack.thumbnail})` }}
-        />
-      )}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#08080B]/70 via-[#08080B]/85 to-[#08080B]"
-      />
-
-      {/* Top Header */}
-      <header className="relative z-10 flex items-center justify-between px-4 sm:px-8 py-4">
+    <div className="fixed inset-0 z-50 flex flex-col bg-zinc-950 text-white animate-slide-up overflow-hidden">
+      <header className="relative z-10 flex items-center justify-between px-4 sm:px-8 py-4 border-b border-zinc-900">
         <button
           type="button"
           onClick={() => navigateBackSafe(closeNowPlaying)}
@@ -99,7 +85,7 @@ export function NowPlayingView() {
         </button>
 
         {/* Mobile Tab Switcher */}
-        <div className="flex lg:hidden items-center rounded-full bg-white/10 p-1 backdrop-blur-md">
+        <div className="flex lg:hidden items-center rounded-full bg-zinc-900 p-1 ring-1 ring-zinc-800">
           <button
             type="button"
             onClick={() => setMobileTab("player")}
@@ -153,14 +139,14 @@ export function NowPlayingView() {
           }`}
         >
           {/* Large Cover Art */}
-          <div className="relative aspect-square w-full max-w-[280px] sm:max-w-[350px] shrink-0 overflow-hidden rounded-2xl bg-zinc-900 shadow-[0_24px_70px_rgba(0,0,0,0.65)] ring-1 ring-white/15">
+          <div className="relative aspect-square w-full max-w-[280px] sm:max-w-[350px] shrink-0 overflow-hidden rounded-2xl bg-zinc-900 shadow-2xl ring-1 ring-white/10">
             {currentTrack.thumbnail ? (
               <img
                 src={currentTrack.thumbnail}
                 alt={currentTrack.title}
-                className={`h-full w-full object-cover transition-transform duration-700 ${
-                  isPlaying ? "scale-[1.02]" : "scale-100"
-                }`}
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-cover"
               />
             ) : (
               <div className="flex h-full w-full items-center justify-center text-zinc-600">
@@ -298,7 +284,7 @@ export function NowPlayingView() {
 
         {/* Right Column: Synced Lyrics Panel */}
         <section
-          className={`min-h-0 flex-1 rounded-2xl bg-white/[0.04] ring-1 ring-white/[0.08] backdrop-blur-xl pt-4 overflow-hidden lg:flex lg:flex-col ${
+          className={`min-h-0 flex-1 rounded-2xl bg-zinc-900/90 ring-1 ring-zinc-800 pt-4 overflow-hidden lg:flex lg:flex-col ${
             mobileTab === "lyrics" ? "flex flex-col" : "hidden"
           }`}
         >

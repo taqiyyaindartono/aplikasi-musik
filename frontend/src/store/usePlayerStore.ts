@@ -52,9 +52,19 @@ function loadAutoPlayFromStorage(): boolean {
 }
 
 let audioSeekHandler: ((time: number) => void) | null = null;
+let directPlayHandler: ((videoId?: string) => void) | null = null;
+let directPauseHandler: (() => void) | null = null;
 
 export function registerSeekHandler(fn: ((time: number) => void) | null) {
   audioSeekHandler = fn;
+}
+
+export function registerPlaybackHandlers(
+  onPlay: ((videoId?: string) => void) | null,
+  onPause: (() => void) | null
+) {
+  directPlayHandler = onPlay;
+  directPauseHandler = onPause;
 }
 
 interface PlayerState {
@@ -188,6 +198,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       currentTime: 0,
       duration: 0,
     });
+    directPlayHandler?.(track.videoId);
   },
 
   playShuffled: (tracks) => {
@@ -220,6 +231,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       currentTime: 0,
       duration: 0,
     });
+    directPlayHandler?.(track.videoId);
   },
 
   addToQueue: (track) => {
@@ -307,7 +319,13 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   togglePlay: () => {
     const { currentTrack, isPlaying } = get();
     if (!currentTrack) return;
-    set({ isPlaying: !isPlaying });
+    const next = !isPlaying;
+    set({ isPlaying: next });
+    if (next) {
+      directPlayHandler?.();
+    } else {
+      directPauseHandler?.();
+    }
   },
 
   playNext: () => {

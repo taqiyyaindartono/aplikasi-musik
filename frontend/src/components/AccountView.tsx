@@ -274,6 +274,8 @@ export function AccountView() {
                   <img
                     src={authUser.avatarUrl}
                     alt={profile.displayName}
+                    loading="lazy"
+                    decoding="async"
                     className="h-14 w-14 shrink-0 rounded-2xl object-cover ring-1 ring-white/15"
                   />
                 ) : (

@@ -42,9 +42,9 @@ export function PlaylistModals() {
         <div className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div
             onClick={() => navigateBackSafe(closeAddToPlaylist)}
-            className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/75"
           />
-          <div className="relative z-10 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl border border-white/10 bg-[#121218] p-5 text-white shadow-2xl animate-slide-up">
+          <div className="relative z-10 w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl border border-zinc-800 bg-zinc-950 p-5 text-white shadow-2xl animate-slide-up">
             <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
               <h3 className="font-display text-base font-bold">
                 Tambah ke Playlist
@@ -65,6 +65,8 @@ export function PlaylistModals() {
                 <img
                   src={addToPlaylistTrack.thumbnail}
                   alt={addToPlaylistTrack.title}
+                  loading="lazy"
+                  decoding="async"
                   className="h-10 w-10 rounded-lg object-cover"
                 />
               )}
@@ -154,6 +156,8 @@ export function PlaylistModals() {
                           <img
                             src={pl.tracks[0].thumbnail}
                             alt={pl.name}
+                            loading="lazy"
+                            decoding="async"
                             className="h-full w-full object-cover"
                           />
                         ) : (
@@ -196,11 +200,11 @@ export function PlaylistModals() {
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
           <div
             onClick={() => navigateBackSafe(closeCreatePlaylist)}
-            className="absolute inset-0 bg-black/75 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/75"
           />
           <form
             onSubmit={handleCreateSubmit}
-            className="relative z-10 w-full max-w-md rounded-2xl border border-white/10 bg-[#121218] p-6 text-white shadow-2xl animate-slide-up"
+            className="relative z-10 w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-950 p-6 text-white shadow-2xl animate-slide-up"
           >
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-display text-lg font-bold">

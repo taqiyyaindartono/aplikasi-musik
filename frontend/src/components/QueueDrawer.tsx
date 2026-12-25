@@ -33,14 +33,12 @@ export function QueueDrawer() {
 
   return (
     <div className="fixed inset-0 z-[60] flex justify-end">
-      {/* Backdrop */}
       <div
         onClick={() => navigateBackSafe(closeQueue)}
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+        className="absolute inset-0 bg-black/75"
       />
 
-      {/* Drawer Panel */}
-      <aside className="relative z-10 flex h-full w-full max-w-sm flex-col border-l border-white/10 bg-[#101016] shadow-2xl">
+      <aside className="relative z-10 flex h-full w-full max-w-sm flex-col border-l border-zinc-800 bg-zinc-950 shadow-2xl">
         <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
           <div className="flex items-center gap-2.5">
             <ListMusic className="h-5 w-5 text-emerald-400" />
@@ -119,6 +117,8 @@ export function QueueDrawer() {
                     <img
                       src={track.thumbnail}
                       alt={track.title}
+                      loading="lazy"
+                      decoding="async"
                       className="h-10 w-10 shrink-0 rounded-md object-cover bg-zinc-800"
                     />
                     <div className="min-w-0 flex-1">
@@ -177,8 +177,9 @@ export function QueueDrawer() {
                     <img
                       src={track.thumbnail}
                       alt={track.title}
-                      className="h-10 w-10 shrink-0 rounded-md object-cover bg-zinc-800"
                       loading="lazy"
+                      decoding="async"
+                      className="h-10 w-10 shrink-0 rounded-md object-cover bg-zinc-800"
                     />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-zinc-200 group-hover:text-white">

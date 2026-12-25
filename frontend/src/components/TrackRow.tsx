@@ -1,5 +1,6 @@
 "use client";
 
+import { memo, useState } from "react";
 import {
   Check,
   Heart,
@@ -9,7 +10,6 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import { useState } from "react";
 import { Track } from "@/types/music";
 import { usePlayerStore } from "@/store/usePlayerStore";
 import { useLibraryStore } from "@/store/useLibraryStore";
@@ -21,14 +21,18 @@ interface TrackRowProps {
   onRemove?: () => void;
 }
 
-export function TrackRow({
+function TrackRowComponent({
   track,
   index,
   contextQueue,
   onRemove,
 }: TrackRowProps) {
-  const currentTrack = usePlayerStore((s) => s.currentTrack);
-  const isPlaying = usePlayerStore((s) => s.isPlaying);
+  const isActive = usePlayerStore(
+    (s) => s.currentTrack?.videoId === track.videoId
+  );
+  const isPlayingThis = usePlayerStore(
+    (s) => s.currentTrack?.videoId === track.videoId && s.isPlaying
+  );
   const playTrack = usePlayerStore((s) => s.playTrack);
   const togglePlay = usePlayerStore((s) => s.togglePlay);
   const addToQueue = usePlayerStore((s) => s.addToQueue);
@@ -40,8 +44,6 @@ export function TrackRow({
   const openAddToPlaylist = useLibraryStore((s) => s.openAddToPlaylist);
 
   const [justQueued, setJustQueued] = useState(false);
-
-  const isActive = currentTrack?.videoId === track.videoId;
 
   const handleRowClick = () => {
     if (isActive) {
@@ -69,16 +71,15 @@ export function TrackRow({
           handleRowClick();
         }
       }}
-      className={`group flex items-center gap-3 rounded-xl px-2.5 sm:px-3 py-2.5 transition-all duration-200 cursor-pointer select-none ${
+      className={`group flex items-center gap-3 rounded-xl px-2.5 sm:px-3 py-2.5 transition-colors cursor-pointer select-none ${
         isActive
           ? "bg-emerald-500/12 ring-1 ring-emerald-500/25"
-          : "hover:bg-white/[0.06]"
+          : "hover:bg-zinc-900"
       }`}
     >
-      {/* Optional index column on desktop */}
       {typeof index === "number" && (
         <div className="hidden sm:flex w-6 shrink-0 items-center justify-center font-mono text-xs text-zinc-500">
-          {isActive && isPlaying ? (
+          {isPlayingThis ? (
             <span className="flex items-end gap-[2px] h-3.5">
               <span className="w-[2.5px] bg-emerald-400 rounded-full animate-eq-1" />
               <span className="w-[2.5px] bg-emerald-400 rounded-full animate-eq-2" />
@@ -92,14 +93,14 @@ export function TrackRow({
         </div>
       )}
 
-      {/* Crisp Cover Thumbnail */}
-      <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-zinc-800 shadow-md ring-1 ring-white/10">
+      <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-zinc-800 ring-1 ring-white/10">
         {track.thumbnail ? (
           <img
             src={track.thumbnail}
             alt={track.title}
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
             loading="lazy"
+            decoding="async"
+            className="h-full w-full object-cover"
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-xs text-zinc-500">
@@ -107,11 +108,11 @@ export function TrackRow({
           </div>
         )}
         <div
-          className={`absolute inset-0 flex items-center justify-center bg-black/45 transition-opacity duration-200 ${
+          className={`absolute inset-0 flex items-center justify-center bg-black/50 transition-opacity ${
             isActive ? "opacity-100" : "opacity-0 group-hover:opacity-100"
           }`}
         >
-          {isActive && isPlaying ? (
+          {isPlayingThis ? (
             <Pause className="h-5 w-5 fill-white text-white" />
           ) : (
             <Play className="h-5 w-5 fill-white text-white translate-x-0.5" />
@@ -119,7 +120,6 @@ export function TrackRow({
         </div>
       </div>
 
-      {/* Title & Artist */}
       <div className="min-w-0 flex-1 pr-1">
         <p
           className={`truncate text-sm font-medium leading-snug ${
@@ -131,9 +131,7 @@ export function TrackRow({
         <p className="truncate text-xs text-zinc-400 mt-0.5">{track.artist}</p>
       </div>
 
-      {/* Quick Action Buttons */}
       <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
-        {/* Like / Love */}
         <button
           type="button"
           onClick={(e) => {
@@ -151,7 +149,6 @@ export function TrackRow({
           <Heart className={`h-4 w-4 ${isLiked ? "fill-current" : ""}`} />
         </button>
 
-        {/* Add to Playlist */}
         <button
           type="button"
           onClick={(e) => {
@@ -165,13 +162,12 @@ export function TrackRow({
           <Plus className="h-4 w-4" />
         </button>
 
-        {/* Add to Queue (Desktop) */}
         <button
           type="button"
           onClick={handleAddToQueue}
           title="Tambahkan ke antrean"
           aria-label="Tambahkan ke antrean"
-          className="hidden sm:flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 opacity-0 group-hover:opacity-100 hover:bg-white/10 hover:text-white transition-all cursor-pointer"
+          className="hidden sm:flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 opacity-0 group-hover:opacity-100 hover:bg-white/10 hover:text-white transition-opacity cursor-pointer"
         >
           {justQueued ? (
             <Check className="h-4 w-4 text-emerald-400" />
@@ -180,7 +176,6 @@ export function TrackRow({
           )}
         </button>
 
-        {/* Optional Remove from Playlist */}
         {onRemove && (
           <button
             type="button"
@@ -197,10 +192,11 @@ export function TrackRow({
         )}
       </div>
 
-      {/* Right-Aligned Duration */}
       <span className="w-10 sm:w-11 shrink-0 text-right font-mono text-xs tabular-nums text-zinc-500">
         {track.duration || "--:--"}
       </span>
     </div>
   );
 }
+
+export const TrackRow = memo(TrackRowComponent);
