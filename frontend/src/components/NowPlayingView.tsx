@@ -12,6 +12,7 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Settings,
   SkipBack,
   SkipForward,
   Sparkles,
@@ -49,6 +50,7 @@ export function NowPlayingView() {
   const toggleKaraokeMode = usePlayerStore((s) => s.toggleKaraokeMode);
   const setKaraokeEnabled = usePlayerStore((s) => s.setKaraokeEnabled);
   const setVocalVolume = usePlayerStore((s) => s.setVocalVolume);
+  const openSettings = usePlayerStore((s) => s.openSettings);
 
   const [mobileTab, setMobileTab] = useState<"player" | "lyrics">("player");
 
@@ -295,21 +297,32 @@ export function NowPlayingView() {
                 </div>
               </div>
 
-              <button
-                type="button"
-                role="switch"
-                aria-checked={karaokeEnabled}
-                onClick={toggleKaraokeMode}
-                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500/50 ${
-                  karaokeEnabled ? "bg-emerald-500" : "bg-white/15"
-                }`}
-              >
-                <span
-                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
-                    karaokeEnabled ? "translate-x-6" : "translate-x-1"
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={openSettings}
+                  title="Atur URL Server Karaoke (Colab)"
+                  aria-label="Atur URL Server Karaoke"
+                  className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-400 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+                >
+                  <Settings className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={karaokeEnabled}
+                  onClick={toggleKaraokeMode}
+                  className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500/50 ${
+                    karaokeEnabled ? "bg-emerald-500" : "bg-white/15"
                   }`}
-                />
-              </button>
+                >
+                  <span
+                    className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                      karaokeEnabled ? "translate-x-6" : "translate-x-1"
+                    }`}
+                  />
+                </button>
+              </div>
             </div>
 
             {/* Processing Progress Indicator */}
@@ -333,26 +346,42 @@ export function NowPlayingView() {
               </div>
             )}
 
-            {/* Karaoke Error State */}
+            {/* Karaoke Error State + Colab Guidance */}
             {karaokeEnabled && karaokeStatus === "error" && (
-              <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-red-500/15 px-3 py-2 text-xs text-red-200 ring-1 ring-red-500/25">
-                <div className="flex items-center gap-2 min-w-0">
-                  <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
-                  <span className="truncate">
-                    {karaokeError || "Gagal memisahkan vokal."}
-                  </span>
+              <div className="mt-3 space-y-2.5 rounded-xl bg-red-500/12 p-3 text-xs text-red-200 ring-1 ring-red-500/25">
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="h-4 w-4 shrink-0 text-red-400 mt-0.5" />
+                  <div className="space-y-1">
+                    <p className="font-medium text-red-100">
+                      {karaokeError || "Server Karaoke belum aktif."}
+                    </p>
+                    <p className="text-[11px] text-red-200/80">
+                      Nyalakan server karaoke di Google Colab GPU, lalu tempel
+                      URL Cloudflare Tunnel di menu Pengaturan.
+                    </p>
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setKaraokeEnabled(false);
-                    setTimeout(() => setKaraokeEnabled(true), 50);
-                  }}
-                  className="flex shrink-0 items-center gap-1 rounded-lg bg-red-500/25 px-2 py-1 font-medium text-white hover:bg-red-500/40 transition-colors cursor-pointer"
-                >
-                  <RotateCcw className="h-3 w-3" />
-                  Ulangi
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={openSettings}
+                    className="flex items-center gap-1.5 rounded-lg bg-white/15 px-2.5 py-1.5 font-semibold text-white hover:bg-white/25 transition-colors cursor-pointer"
+                  >
+                    <Settings className="h-3.5 w-3.5" />
+                    Buka Pengaturan
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setKaraokeEnabled(false);
+                      setTimeout(() => setKaraokeEnabled(true), 50);
+                    }}
+                    className="flex items-center gap-1 rounded-lg bg-red-500/25 px-2.5 py-1.5 font-medium text-white hover:bg-red-500/40 transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    Coba Lagi
+                  </button>
+                </div>
               </div>
             )}
 

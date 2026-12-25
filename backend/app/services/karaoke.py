@@ -1,3 +1,4 @@
+import importlib.util
 import logging
 import shutil
 import subprocess
@@ -17,6 +18,14 @@ logger = logging.getLogger(__name__)
 _lock = threading.Lock()
 _statuses: Dict[str, KaraokeState] = {}
 _errors: Dict[str, Optional[str]] = {}
+
+
+def is_demucs_available() -> bool:
+    """Check lazily whether demucs is installed without importing torch at startup."""
+    try:
+        return importlib.util.find_spec("demucs") is not None
+    except Exception:
+        return False
 
 
 def get_stem_paths(video_id: str) -> Tuple[Path, Path]:

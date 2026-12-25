@@ -6,6 +6,7 @@ import { MiniPlayer } from "@/components/MiniPlayer";
 import { NowPlayingView } from "@/components/NowPlayingView";
 import { QueueDrawer } from "@/components/QueueDrawer";
 import { PwaRegister } from "@/components/PwaRegister";
+import { KaraokeSettingsModal } from "@/components/KaraokeSettingsModal";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -77,6 +78,7 @@ export default function RootLayout({
         <MiniPlayer />
         <NowPlayingView />
         <QueueDrawer />
+        <KaraokeSettingsModal />
       </body>
     </html>
   );

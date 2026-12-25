@@ -1,7 +1,9 @@
 import logging
+import os
 from typing import List
 
 import httpx
+import uvicorn
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
@@ -41,7 +43,17 @@ async def root():
     return {
         "app": "VocaStream API",
         "status": "ok",
+        "karaoke_available": karaoke_service.is_demucs_available(),
         "cookies_loaded": COOKIES_FILE.is_file() and COOKIES_FILE.stat().st_size > 0,
+    }
+
+
+@app.get("/health")
+async def health():
+    return {
+        "status": "ok",
+        "app": "VocaStream API",
+        "karaoke_available": karaoke_service.is_demucs_available(),
     }
 
 
@@ -136,6 +148,12 @@ async def stream_audio(video_id: str, request: Request):
     )
 
 
+KARAOKE_UNAVAILABLE_DETAIL = (
+    "Server karaoke (Demucs) belum dikonfigurasi pada backend ini. "
+    "Nyalakan Server Karaoke di Google Colab GPU lalu masukkan URL-nya di menu Pengaturan."
+)
+
+
 @app.post("/api/karaoke/process/{video_id}", response_model=KaraokeStatusResponse)
 async def process_karaoke(video_id: str, background_tasks: BackgroundTasks):
     """
@@ -143,6 +161,9 @@ async def process_karaoke(video_id: str, background_tasks: BackgroundTasks):
     If ready, return {"videoId": ..., "status": "ready"}.
     Otherwise, enqueue background download + Demucs vocal separation.
     """
+    if not karaoke_service.is_demucs_available():
+        raise HTTPException(status_code=503, detail=KARAOKE_UNAVAILABLE_DETAIL)
+
     try:
         state, should_start = karaoke_service.start_processing_if_needed(video_id)
     except ValueError as exc:
@@ -157,6 +178,9 @@ async def process_karaoke(video_id: str, background_tasks: BackgroundTasks):
 @app.get("/api/karaoke/status/{video_id}", response_model=KaraokeStatusResponse)
 async def karaoke_status(video_id: str):
     """Return processing status: idle, downloading, separating, ready, or error."""
+    if not karaoke_service.is_demucs_available():
+        raise HTTPException(status_code=503, detail=KARAOKE_UNAVAILABLE_DETAIL)
+
     try:
         state, error = karaoke_service.get_status(video_id)
     except ValueError as exc:
@@ -186,9 +210,17 @@ async def get_karaoke_stem(video_id: str, stem_type: str, request: Request):
             detail="Invalid stem_type. Must be 'vocals' or 'no_vocals'.",
         )
 
+    if not target_path.is_file() and not karaoke_service.is_demucs_available():
+        raise HTTPException(status_code=503, detail=KARAOKE_UNAVAILABLE_DETAIL)
+
     return build_range_file_response(
         file_path=target_path,
         request=request,
         media_type="audio/mpeg",
         filename=filename,
     )
+
+
+if __name__ == "__main__":
+    port = int(os.getenv("PORT", "8000"))
+    uvicorn.run("app.main:app", host="0.0.0.0", port=port)

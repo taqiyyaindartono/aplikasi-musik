@@ -8,6 +8,7 @@ import {
   Loader2,
   Play,
   Search,
+  Settings,
   Sparkles,
   Trash2,
   X,
@@ -37,8 +38,10 @@ export default function HomePage() {
 
   const recentlyPlayed = usePlayerStore((s) => s.recentlyPlayed);
   const currentTrack = usePlayerStore((s) => s.currentTrack);
+  const karaokeServerUrl = usePlayerStore((s) => s.karaokeServerUrl);
   const playTrack = usePlayerStore((s) => s.playTrack);
   const clearRecentlyPlayed = usePlayerStore((s) => s.clearRecentlyPlayed);
+  const openSettings = usePlayerStore((s) => s.openSettings);
 
   const runSearch = async (rawQuery: string) => {
     const trimmed = rawQuery.trim();
@@ -91,21 +94,36 @@ export default function HomePage() {
       {/* Sticky Glass Header with Brand & Search Bar */}
       <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#09090C]/80 backdrop-blur-2xl">
         <div className="mx-auto flex max-w-6xl flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-6 px-4 sm:px-6 py-3.5">
-          {/* Brand */}
-          <button
-            type="button"
-            onClick={handleClearSearch}
-            className="flex items-center gap-2.5 self-start sm:self-auto cursor-pointer focus:outline-none group"
-          >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 text-zinc-950 shadow-[0_0_20px_rgba(16,185,129,0.35)]">
-              <AudioLines className="h-5 w-5 stroke-[2.4]" />
-            </div>
-            <div className="text-left">
-              <span className="font-display text-lg font-bold tracking-tight text-white">
-                Voca<span className="text-emerald-400">Stream</span>
-              </span>
-            </div>
-          </button>
+          {/* Brand + Mobile Settings */}
+          <div className="flex items-center justify-between sm:justify-start gap-2.5">
+            <button
+              type="button"
+              onClick={handleClearSearch}
+              className="flex items-center gap-2.5 cursor-pointer focus:outline-none group"
+            >
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 text-zinc-950 shadow-[0_0_20px_rgba(16,185,129,0.35)]">
+                <AudioLines className="h-5 w-5 stroke-[2.4]" />
+              </div>
+              <div className="text-left">
+                <span className="font-display text-lg font-bold tracking-tight text-white">
+                  Voca<span className="text-emerald-400">Stream</span>
+                </span>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={openSettings}
+              title="Pengaturan Server Karaoke"
+              aria-label="Pengaturan Server Karaoke"
+              className="relative flex sm:hidden h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-zinc-300 hover:bg-white/12 hover:text-white transition-colors cursor-pointer"
+            >
+              <Settings className="h-4 w-4" />
+              {karaokeServerUrl && (
+                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-emerald-400" />
+              )}
+            </button>
+          </div>
 
           {/* Search Form */}
           <form onSubmit={handleSubmit} className="relative flex-1 max-w-2xl">
@@ -139,6 +157,23 @@ export default function HomePage() {
               )}
             </button>
           </form>
+
+          {/* Desktop Settings Button */}
+          <button
+            type="button"
+            onClick={openSettings}
+            title="Pengaturan Server Karaoke"
+            aria-label="Pengaturan Server Karaoke"
+            className="relative hidden sm:flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-zinc-300 hover:border-emerald-500/40 hover:bg-white/12 hover:text-white transition-colors cursor-pointer ml-auto"
+          >
+            <Settings className="h-4 w-4" />
+            {karaokeServerUrl && (
+              <span
+                title="URL Server Karaoke kustom aktif"
+                className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-[#09090C]"
+              />
+            )}
+          </button>
         </div>
       </header>
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import { getStoredKaraokeUrl, setStoredKaraokeUrl } from "@/lib/api";
 import { KaraokeStatus, Track } from "@/types/music";
 
 const RECENT_STORAGE_KEY = "vocastream:recently-played";
@@ -63,9 +64,11 @@ interface PlayerState {
 
   isNowPlayingOpen: boolean;
   isQueueOpen: boolean;
+  isSettingsOpen: boolean;
   hasHydrated: boolean;
 
   // Karaoke Mode state
+  karaokeServerUrl: string;
   karaokeEnabled: boolean;
   karaokeStatus: KaraokeStatus;
   karaokeError: string | null;
@@ -99,8 +102,11 @@ interface PlayerState {
   toggleNowPlaying: () => void;
   toggleQueue: () => void;
   closeQueue: () => void;
+  openSettings: () => void;
+  closeSettings: () => void;
 
   // Karaoke actions
+  setKaraokeServerUrl: (url: string) => void;
   setKaraokeEnabled: (enabled: boolean) => void;
   toggleKaraokeMode: () => void;
   setKaraokeStatus: (status: KaraokeStatus, error?: string | null) => void;
@@ -124,8 +130,10 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
 
   isNowPlayingOpen: false,
   isQueueOpen: false,
+  isSettingsOpen: false,
   hasHydrated: false,
 
+  karaokeServerUrl: "",
   karaokeEnabled: false,
   karaokeStatus: "idle",
   karaokeError: null,
@@ -136,6 +144,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     set({
       recentlyPlayed: loadRecentFromStorage(),
       volume: loadVolumeFromStorage(),
+      karaokeServerUrl: getStoredKaraokeUrl(),
       hasHydrated: true,
     });
   },
@@ -355,6 +364,13 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     set((s) => ({ isNowPlayingOpen: !s.isNowPlayingOpen, isQueueOpen: false })),
   toggleQueue: () => set((s) => ({ isQueueOpen: !s.isQueueOpen })),
   closeQueue: () => set({ isQueueOpen: false }),
+  openSettings: () => set({ isSettingsOpen: true }),
+  closeSettings: () => set({ isSettingsOpen: false }),
+
+  setKaraokeServerUrl: (url) => {
+    const saved = setStoredKaraokeUrl(url);
+    set({ karaokeServerUrl: saved });
+  },
 
   setKaraokeEnabled: (enabled) => {
     if (enabled) {
