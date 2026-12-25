@@ -2,6 +2,7 @@
 
 import {
   ChevronUp,
+  Heart,
   ListMusic,
   Loader2,
   Pause,
@@ -13,6 +14,7 @@ import {
 } from "lucide-react";
 import { formatTime } from "@/lib/format";
 import { usePlayerStore } from "@/store/usePlayerStore";
+import { useLibraryStore } from "@/store/useLibraryStore";
 
 export function MiniPlayer() {
   const currentTrack = usePlayerStore((s) => s.currentTrack);
@@ -35,28 +37,36 @@ export function MiniPlayer() {
   const openNowPlaying = usePlayerStore((s) => s.openNowPlaying);
   const toggleQueue = usePlayerStore((s) => s.toggleQueue);
 
+  const isLiked = useLibraryStore((s) =>
+    currentTrack
+      ? s.likedSongs.some((t) => t.videoId === currentTrack.videoId)
+      : false
+  );
+  const toggleLike = useLibraryStore((s) => s.toggleLike);
+
   if (!currentTrack) return null;
 
-  const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+  const progressPercent =
+    duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#0D0D12]/90 backdrop-blur-2xl shadow-[0_-12px_40px_rgba(0,0,0,0.6)]">
-      {/* Top thin progress bar (especially helpful on mobile) */}
-      <div className="h-[3px] w-full bg-white/10">
+    <div className="fixed bottom-[70px] left-2 right-2 md:bottom-0 md:left-0 md:right-0 z-40 overflow-hidden rounded-2xl md:rounded-none border border-white/12 md:border-x-0 md:border-b-0 bg-[#12121A]/95 md:bg-[#0D0D12]/95 backdrop-blur-2xl shadow-[0_-10px_35px_rgba(0,0,0,0.65)]">
+      {/* Top thin progress bar */}
+      <div className="h-[2.5px] w-full bg-white/10">
         <div
           className="h-full bg-gradient-to-r from-emerald-500 to-teal-300 transition-[width] duration-150"
           style={{ width: `${progressPercent}%` }}
         />
       </div>
 
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-3 sm:px-6 py-2.5 sm:py-3">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2.5 sm:gap-3 px-3 sm:px-6 py-2 sm:py-3">
         {/* Left: Track Info (click to open Full-Screen Now Playing) */}
         <button
           type="button"
           onClick={openNowPlaying}
           className="group flex min-w-0 flex-1 md:flex-none md:w-[30%] items-center gap-3 text-left cursor-pointer focus:outline-none"
         >
-          <div className="relative h-11 w-11 sm:h-12 sm:w-12 shrink-0 overflow-hidden rounded-lg bg-zinc-800 ring-1 ring-white/10">
+          <div className="relative h-10 w-10 sm:h-12 sm:w-12 shrink-0 overflow-hidden rounded-lg bg-zinc-800 ring-1 ring-white/10">
             {currentTrack.thumbnail && (
               <img
                 src={currentTrack.thumbnail}
@@ -69,7 +79,7 @@ export function MiniPlayer() {
             </div>
           </div>
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <p className="truncate text-sm font-semibold text-white group-hover:text-emerald-300 transition-colors">
                 {currentTrack.title}
               </p>
@@ -87,7 +97,7 @@ export function MiniPlayer() {
 
         {/* Center: Transport Controls + Desktop Seek Bar */}
         <div className="flex flex-col items-center gap-1.5 md:w-[40%]">
-          <div className="flex items-center gap-2 sm:gap-4">
+          <div className="flex items-center gap-1.5 sm:gap-4">
             <button
               type="button"
               onClick={playPrev}
@@ -101,14 +111,14 @@ export function MiniPlayer() {
               type="button"
               onClick={togglePlay}
               aria-label={isPlaying ? "Jeda" : "Putar"}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-zinc-950 shadow-lg hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+              className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-white text-zinc-950 shadow-lg hover:scale-105 active:scale-95 transition-transform cursor-pointer"
             >
               {isLoadingAudio ? (
-                <Loader2 className="h-5 w-5 animate-spin" />
+                <Loader2 className="h-4 w-4 sm:h-5 sm:w-5 animate-spin" />
               ) : isPlaying ? (
-                <Pause className="h-5 w-5 fill-current" />
+                <Pause className="h-4 w-4 sm:h-5 sm:w-5 fill-current" />
               ) : (
-                <Play className="h-5 w-5 fill-current translate-x-0.5" />
+                <Play className="h-4 w-4 sm:h-5 sm:w-5 fill-current translate-x-0.5" />
               )}
             </button>
 
@@ -143,14 +153,27 @@ export function MiniPlayer() {
           </div>
         </div>
 
-        {/* Right: Queue, Volume, Expand */}
-        <div className="flex items-center justify-end gap-1.5 sm:gap-2.5 md:w-[30%]">
+        {/* Right: Like, Queue, Volume, Expand */}
+        <div className="flex items-center justify-end gap-1 sm:gap-2 md:w-[30%]">
+          <button
+            type="button"
+            onClick={() => toggleLike(currentTrack)}
+            aria-label={isLiked ? "Hapus dari Lagu Disukai" : "Sukai lagu"}
+            className={`hidden sm:flex h-9 w-9 items-center justify-center rounded-full transition-colors cursor-pointer ${
+              isLiked
+                ? "text-rose-400 hover:bg-rose-500/15"
+                : "text-zinc-300 hover:bg-white/10 hover:text-white"
+            }`}
+          >
+            <Heart className={`h-4 w-4 ${isLiked ? "fill-current" : ""}`} />
+          </button>
+
           <button
             type="button"
             onClick={toggleQueue}
             title="Antrean lagu"
             aria-label="Antrean lagu"
-            className="relative flex h-9 w-9 items-center justify-center rounded-full text-zinc-300 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+            className="relative hidden sm:flex h-9 w-9 items-center justify-center rounded-full text-zinc-300 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
           >
             <ListMusic className="h-4 w-4" />
             {queue.length > 0 && (
@@ -191,7 +214,7 @@ export function MiniPlayer() {
             onClick={openNowPlaying}
             title="Buka tampilan penuh & lirik"
             aria-label="Buka tampilan penuh & lirik"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.07] text-zinc-200 hover:bg-white/15 hover:text-white transition-colors cursor-pointer"
+            className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-white/[0.07] text-zinc-200 hover:bg-white/15 hover:text-white transition-colors cursor-pointer"
           >
             <ChevronUp className="h-4 w-4" />
           </button>

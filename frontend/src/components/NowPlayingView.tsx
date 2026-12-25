@@ -3,14 +3,16 @@
 import { useEffect, useState } from "react";
 import {
   AlertCircle,
-  ChevronDown,
+  ArrowLeft,
   Disc3,
+  Heart,
   ListMusic,
   Loader2,
   Mic2,
   MicOff,
   Pause,
   Play,
+  Plus,
   RotateCcw,
   Settings,
   SkipBack,
@@ -21,7 +23,9 @@ import {
 } from "lucide-react";
 import { formatTime } from "@/lib/format";
 import { usePlayerStore } from "@/store/usePlayerStore";
+import { useLibraryStore } from "@/store/useLibraryStore";
 import { LyricsPanel } from "@/components/LyricsPanel";
+import { navigateBackSafe } from "@/components/HistoryBackController";
 
 export function NowPlayingView() {
   const isNowPlayingOpen = usePlayerStore((s) => s.isNowPlayingOpen);
@@ -52,6 +56,14 @@ export function NowPlayingView() {
   const setVocalVolume = usePlayerStore((s) => s.setVocalVolume);
   const openSettings = usePlayerStore((s) => s.openSettings);
 
+  const isLiked = useLibraryStore((s) =>
+    currentTrack
+      ? s.likedSongs.some((t) => t.videoId === currentTrack.videoId)
+      : false
+  );
+  const toggleLike = useLibraryStore((s) => s.toggleLike);
+  const openAddToPlaylist = useLibraryStore((s) => s.openAddToPlaylist);
+
   const [mobileTab, setMobileTab] = useState<"player" | "lyrics">("player");
 
   const isKaraokeReady = karaokeEnabled && karaokeStatus === "ready";
@@ -73,7 +85,7 @@ export function NowPlayingView() {
     document.body.style.overflow = "hidden";
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeNowPlaying();
+      if (e.key === "Escape") navigateBackSafe(closeNowPlaying);
     };
     window.addEventListener("keydown", onKeyDown);
 
@@ -106,11 +118,12 @@ export function NowPlayingView() {
       <header className="relative z-10 flex items-center justify-between px-4 sm:px-8 py-4">
         <button
           type="button"
-          onClick={closeNowPlaying}
-          aria-label="Tutup Now Playing"
-          className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors cursor-pointer"
+          onClick={() => navigateBackSafe(closeNowPlaying)}
+          aria-label="Kembali"
+          className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/20 transition-colors cursor-pointer"
         >
-          <ChevronDown className="h-5 w-5" />
+          <ArrowLeft className="h-4 w-4" />
+          <span className="hidden sm:inline">Kembali</span>
         </button>
 
         {/* Mobile Tab Switcher */}
@@ -194,14 +207,44 @@ export function NowPlayingView() {
             )}
           </div>
 
-          {/* Track Meta */}
-          <div className="mt-5 w-full max-w-[380px] text-center lg:text-left">
-            <h2 className="truncate font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
-              {currentTrack.title}
-            </h2>
-            <p className="mt-1 truncate text-sm sm:text-base text-zinc-400">
-              {currentTrack.artist}
-            </p>
+          {/* Track Meta + Quick Like & Add to Playlist */}
+          <div className="mt-5 w-full max-w-[380px]">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1 text-left">
+                <h2 className="truncate font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
+                  {currentTrack.title}
+                </h2>
+                <p className="mt-1 truncate text-sm sm:text-base text-zinc-400">
+                  {currentTrack.artist}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-1 pt-1">
+                <button
+                  type="button"
+                  onClick={() => toggleLike(currentTrack)}
+                  title={isLiked ? "Hapus dari Lagu Disukai" : "Sukai lagu"}
+                  aria-label={isLiked ? "Hapus dari Lagu Disukai" : "Sukai lagu"}
+                  className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors cursor-pointer ${
+                    isLiked
+                      ? "bg-rose-500/20 text-rose-400"
+                      : "bg-white/10 text-zinc-300 hover:bg-white/20 hover:text-white"
+                  }`}
+                >
+                  <Heart
+                    className={`h-4 w-4 ${isLiked ? "fill-current" : ""}`}
+                  />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openAddToPlaylist(currentTrack)}
+                  title="Tambah ke Playlist"
+                  aria-label="Tambah ke Playlist"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-zinc-300 hover:bg-white/20 hover:text-white transition-colors cursor-pointer"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
             {audioError && (
               <div className="mt-3 flex items-center justify-center lg:justify-start gap-2 rounded-lg bg-red-500/15 px-3 py-2 text-xs text-red-300 ring-1 ring-red-500/25">
                 <AlertCircle className="h-4 w-4 shrink-0" />

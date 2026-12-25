@@ -30,3 +30,29 @@ export interface KaraokeStatusResponse {
   status: KaraokeStatus;
   error?: string | null;
 }
+
+export type MainTab = "home" | "search" | "playlists" | "account";
+
+export interface UserProfile {
+  displayName: string;
+  avatarColor: string;
+}
+
+export interface Playlist {
+  id: string;
+  name: string;
+  description: string;
+  tracks: Track[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface AccountBackupPayload {
+  version: number;
+  exportedAt: string;
+  profile: UserProfile;
+  likedSongs: Track[];
+  playlists: Playlist[];
+  recentlyPlayed: Track[];
+  karaokeServerUrl: string;
+}

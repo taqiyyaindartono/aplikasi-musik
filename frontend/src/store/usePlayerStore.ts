@@ -77,11 +77,13 @@ interface PlayerState {
   // Actions
   hydrate: () => void;
   playTrack: (track: Track, newQueue?: Track[]) => void;
+  playShuffled: (tracks: Track[]) => void;
   playFromQueue: (index: number) => void;
   addToQueue: (track: Track) => void;
   removeFromQueue: (index: number) => void;
   clearQueue: () => void;
   clearRecentlyPlayed: () => void;
+  setRecentlyPlayed: (tracks: Track[]) => void;
 
   setIsPlaying: (playing: boolean) => void;
   togglePlay: () => void;
@@ -196,6 +198,16 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     });
   },
 
+  playShuffled: (tracks) => {
+    if (!tracks || tracks.length === 0) return;
+    const shuffled = [...tracks];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    get().playTrack(shuffled[0], shuffled);
+  },
+
   playFromQueue: (index) => {
     const { queue } = get();
     if (index < 0 || index >= queue.length) return;
@@ -286,6 +298,12 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   clearRecentlyPlayed: () => {
     saveRecentToStorage([]);
     set({ recentlyPlayed: [] });
+  },
+
+  setRecentlyPlayed: (tracks) => {
+    const trimmed = tracks.slice(0, MAX_RECENT_ITEMS);
+    saveRecentToStorage(trimmed);
+    set({ recentlyPlayed: trimmed });
   },
 
   setIsPlaying: (playing) => set({ isPlaying: playing }),

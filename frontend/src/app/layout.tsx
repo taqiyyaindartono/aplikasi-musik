@@ -7,6 +7,9 @@ import { NowPlayingView } from "@/components/NowPlayingView";
 import { QueueDrawer } from "@/components/QueueDrawer";
 import { PwaRegister } from "@/components/PwaRegister";
 import { KaraokeSettingsModal } from "@/components/KaraokeSettingsModal";
+import { AppNavigation } from "@/components/AppNavigation";
+import { PlaylistModals } from "@/components/PlaylistModals";
+import { HistoryBackController } from "@/components/HistoryBackController";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -72,12 +75,15 @@ export default function RootLayout({
       className={`${jakarta.variable} ${outfit.variable} ${jetbrainsMono.variable} dark`}
     >
       <body className="font-sans bg-[#09090C] text-zinc-100 min-h-screen selection:bg-emerald-500/30 selection:text-emerald-200 overscroll-none">
-        {children}
+        <AppNavigation />
+        <div className="md:pl-64 min-h-screen">{children}</div>
+        <HistoryBackController />
         <PwaRegister />
         <AudioEngine />
         <MiniPlayer />
         <NowPlayingView />
         <QueueDrawer />
+        <PlaylistModals />
         <KaraokeSettingsModal />
       </body>
     </html>
