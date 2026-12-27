@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { useEffect, useState } from "react";
 import {
   AlertCircle,
@@ -253,12 +254,16 @@ export function NowPlayingView() {
                   </button>
                 </div>
 
-                <div className="mt-6 flex w-full max-w-[260px] items-center gap-3">
+                <div className="mt-6 flex w-full max-w-[280px] items-center gap-3">
                   <button
                     type="button"
                     onClick={toggleMute}
                     aria-label={isMuted ? "Unmute" : "Mute"}
-                    className="text-[#AAAAAA] hover:text-white transition-colors cursor-pointer"
+                    className={`transition-colors cursor-pointer ${
+                      isMuted || volume === 0
+                        ? "text-[#71717A]"
+                        : "text-[#38BDF8]"
+                    }`}
                   >
                     {isMuted || volume === 0 ? (
                       <VolumeX className="h-4 w-4" />
@@ -273,9 +278,18 @@ export function NowPlayingView() {
                     step={0.01}
                     value={isMuted ? 0 : volume}
                     onChange={(e) => setVolume(parseFloat(e.target.value))}
+                    style={
+                      {
+                        "--range-progress": `${Math.round((isMuted ? 0 : volume) * 100)}%`,
+                        "--range-color": "#38bdf8",
+                      } as CSSProperties
+                    }
                     aria-label="Volume master"
                     className="vocastream-range flex-1"
                   />
+                  <span className="w-9 text-right font-mono text-xs tabular-nums text-[#38BDF8]">
+                    {Math.round((isMuted ? 0 : volume) * 100)}%
+                  </span>
                 </div>
               </div>
             )}

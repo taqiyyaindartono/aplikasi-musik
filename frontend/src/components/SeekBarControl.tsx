@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { formatTime } from "@/lib/format";
 import { usePlayerStore } from "@/store/usePlayerStore";
 
@@ -12,11 +13,17 @@ export function SeekBarControl({ variant = "full" }: SeekBarControlProps) {
   const duration = usePlayerStore((s) => s.duration);
   const seekTo = usePlayerStore((s) => s.seekTo);
 
+  const pct =
+    duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
+
+  const rangeStyle = {
+    "--range-progress": `${pct}%`,
+    "--range-color": "#10b981",
+  } as CSSProperties;
+
   if (variant === "line") {
-    const pct =
-      duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
     return (
-      <div className="h-[2px] w-full bg-[#212121]">
+      <div className="h-[2.5px] w-full bg-[#242424]">
         <div
           className="h-full bg-[#10B981]"
           style={{ width: `${pct}%` }}
@@ -28,7 +35,7 @@ export function SeekBarControl({ variant = "full" }: SeekBarControlProps) {
   if (variant === "compact") {
     return (
       <div className="hidden md:flex w-full items-center gap-2.5">
-        <span className="w-10 text-right font-mono text-[11px] tabular-nums text-[#AAAAAA]">
+        <span className="w-10 text-right font-mono text-[11px] font-medium tabular-nums text-[#10B981]">
           {formatTime(currentTime)}
         </span>
         <input
@@ -38,10 +45,11 @@ export function SeekBarControl({ variant = "full" }: SeekBarControlProps) {
           step={0.1}
           value={Math.min(currentTime, duration || 1)}
           onChange={(e) => seekTo(parseFloat(e.target.value))}
+          style={rangeStyle}
           aria-label="Seek audio"
           className="vocastream-range flex-1"
         />
-        <span className="w-10 font-mono text-[11px] tabular-nums text-[#AAAAAA]">
+        <span className="w-10 font-mono text-[11px] tabular-nums text-[#71717A]">
           {formatTime(duration)}
         </span>
       </div>
@@ -57,12 +65,15 @@ export function SeekBarControl({ variant = "full" }: SeekBarControlProps) {
         step={0.1}
         value={Math.min(currentTime, duration || 1)}
         onChange={(e) => seekTo(parseFloat(e.target.value))}
+        style={rangeStyle}
         aria-label="Seek audio"
         className="vocastream-range w-full"
       />
-      <div className="mt-1.5 flex justify-between font-mono text-xs tabular-nums text-[#AAAAAA]">
-        <span>{formatTime(currentTime)}</span>
-        <span>{formatTime(duration)}</span>
+      <div className="mt-1.5 flex justify-between font-mono text-xs tabular-nums">
+        <span className="font-medium text-[#10B981]">
+          {formatTime(currentTime)}
+        </span>
+        <span className="text-[#71717A]">{formatTime(duration)}</span>
       </div>
     </div>
   );

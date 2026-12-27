@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import {
   ChevronUp,
   Heart,
@@ -150,7 +151,9 @@ export function MiniPlayer() {
               type="button"
               onClick={toggleMute}
               aria-label={isMuted ? "Unmute" : "Mute"}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-[#AAAAAA] hover:bg-[#212121] hover:text-white transition-colors cursor-pointer"
+              className={`flex h-8 w-8 items-center justify-center rounded-full hover:bg-[#212121] transition-colors cursor-pointer ${
+                isMuted || volume === 0 ? "text-[#71717A]" : "text-[#38BDF8]"
+              }`}
             >
               {isMuted || volume === 0 ? (
                 <VolumeX className="h-4 w-4" />
@@ -165,9 +168,18 @@ export function MiniPlayer() {
               step={0.01}
               value={isMuted ? 0 : volume}
               onChange={(e) => setVolume(parseFloat(e.target.value))}
+              style={
+                {
+                  "--range-progress": `${Math.round((isMuted ? 0 : volume) * 100)}%`,
+                  "--range-color": "#38bdf8",
+                } as CSSProperties
+              }
               aria-label="Volume"
               className="vocastream-range w-24"
             />
+            <span className="w-8 font-mono text-[11px] tabular-nums text-[#38BDF8]">
+              {Math.round((isMuted ? 0 : volume) * 100)}%
+            </span>
           </div>
 
           <button

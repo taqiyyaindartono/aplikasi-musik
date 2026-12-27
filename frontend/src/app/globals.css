@@ -21,15 +21,22 @@ body {
 .vocastream-range {
   -webkit-appearance: none;
   appearance: none;
-  height: 3px;
+  height: 4px;
   border-radius: 9999px;
-  background: #2b2b2b;
+  background: linear-gradient(
+    to right,
+    var(--range-color, #10b981) 0%,
+    var(--range-color, #10b981) var(--range-progress, 0%),
+    #2e2e2e var(--range-progress, 0%),
+    #2e2e2e 100%
+  );
   outline: none;
   cursor: pointer;
+  transition: height 0.12s ease;
 }
 
 .vocastream-range:hover {
-  height: 5px;
+  height: 6px;
 }
 
 .vocastream-range::-webkit-slider-thumb {
@@ -39,14 +46,20 @@ body {
   height: 12px;
   border-radius: 9999px;
   background: #ffffff;
+  border: 2px solid var(--range-color, #10b981);
+  transition: transform 0.12s ease;
+}
+
+.vocastream-range:hover::-webkit-slider-thumb {
+  transform: scale(1.2);
 }
 
 .vocastream-range::-moz-range-thumb {
   width: 12px;
   height: 12px;
-  border: none;
   border-radius: 9999px;
   background: #ffffff;
+  border: 2px solid var(--range-color, #10b981);
 }
 
 .lyrics-scroll::-webkit-scrollbar {
