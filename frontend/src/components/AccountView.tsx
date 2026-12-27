@@ -23,6 +23,7 @@ import {
   Mail,
   RefreshCw,
   Save,
+  Smartphone,
   Upload,
   UserPlus,
   XCircle,
@@ -562,7 +563,35 @@ export function AccountView() {
         </div>
       </section>
 
-      {/* 3. Export & Import JSON Backup */}
+      {/* 3. Download Native Android App (.apk) */}
+      <section className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.06] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3.5">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-500/35">
+            <Smartphone className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="font-display text-base font-bold text-white">
+              Aplikasi Android Native (VocaStream)
+            </h2>
+            <p className="mt-0.5 text-xs text-zinc-400 leading-relaxed">
+              Pemutaran latar belakang asli Android, kontrol layar kunci penuh,
+              dan lebih hemat baterai.
+            </p>
+          </div>
+        </div>
+
+        <a
+          href="https://github.com/taqiyyaindartono/aplikasi-musik/releases/latest/download/VocaStream.apk"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-bold text-zinc-950 hover:bg-emerald-400 transition-colors"
+        >
+          <Download className="h-4 w-4" />
+          <span>Download App Android (.apk)</span>
+        </a>
+      </section>
+
+      {/* 4. Export & Import JSON Backup */}
       <section className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5 sm:p-6 space-y-4">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-500/15 text-sky-400 ring-1 ring-sky-500/30">

@@ -1,0 +1,101 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "mobile/**"
+      - ".github/workflows/build-android-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    name: Build & Release VocaStream APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Setup Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('mobile/package-lock.json', 'mobile/app.json') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Install mobile dependencies
+        working-directory: mobile
+        run: npm ci --legacy-peer-deps
+
+      - name: Run Expo Prebuild (Android)
+        working-directory: mobile
+        run: npx expo prebuild --platform android --non-interactive
+
+      - name: Build signed Release APK
+        working-directory: mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Prepare VocaStream.apk
+        working-directory: mobile
+        run: |
+          APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
+          UNSIGNED_PATH="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+
+          if [ -f "$APK_PATH" ]; then
+            cp "$APK_PATH" VocaStream.apk
+          elif [ -f "$UNSIGNED_PATH" ]; then
+            keytool -genkey -v -keystore release-temp.keystore -alias vocastream \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass vocastream123 -keypass vocastream123 \
+              -dname "CN=VocaStream, OU=App, O=VocaStream, L=ID, S=ID, C=ID"
+            BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
+            "$BUILD_TOOLS/zipalign" -v -p 4 "$UNSIGNED_PATH" VocaStream-aligned.apk
+            "$BUILD_TOOLS/apksigner" sign --ks release-temp.keystore \
+              --ks-pass pass:vocastream123 --key-pass pass:vocastream123 \
+              --out VocaStream.apk VocaStream-aligned.apk
+          else
+            echo "APK output not found!"
+            ls -la android/app/build/outputs/apk/release/ || true
+            exit 1
+          fi
+          ls -lh VocaStream.apk
+
+      - name: Publish VocaStream.apk to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: VocaStream Android (Latest)
+          body: |
+            Build otomatis aplikasi Android native **VocaStream** (React Native + Expo + `react-native-track-player`).
+
+            Unduh dan instal `VocaStream.apk` langsung di perangkat Android Anda.
+          files: mobile/VocaStream.apk
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
