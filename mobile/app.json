@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "VocaStream",
+    "slug": "vocastream",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "vocastream",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#09090b",
+    "splash": {
+      "backgroundColor": "#09090b"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.vocastream.app",
+      "infoPlist": {
+        "UIBackgroundModes": ["audio"]
+      }
+    },
+    "android": {
+      "package": "com.vocastream.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#09090b"
+      },
+      "permissions": [
+        "INTERNET",
+        "WAKE_LOCK",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ]
+    }
+  }
+}
