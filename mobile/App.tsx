@@ -22,7 +22,10 @@ import TrackPlayer, {
   useTrackPlayerEvents,
 } from "react-native-track-player";
 import { getRecommendations, searchSongs } from "./src/services/api";
-import { resolveAudioUrl } from "./src/services/audioResolver";
+import {
+  AudioResolveError,
+  resolveAudioUrl,
+} from "./src/services/audioResolver";
 import { setupPlayer } from "./src/services/playerSetup";
 import { loadRecentlyPlayed, saveRecentlyPlayed } from "./src/services/storage";
 import { TrackItem } from "./src/types/music";
@@ -90,6 +93,7 @@ function MainScreen() {
               artist: rec.artist,
               artwork: rec.thumbnail || undefined,
               contentType: resolved.mimeType,
+              headers: resolved.headers,
               userAgent: resolved.userAgent,
             });
             addedCount += 1;
@@ -151,35 +155,70 @@ function MainScreen() {
       setResolvingId(track.videoId);
       setStatusMessage(null);
 
-      try {
-        const resolved = await resolveAudioUrl(track.videoId);
+      const startResolvedTrack = async (
+        target: TrackItem,
+        resolved: Awaited<ReturnType<typeof resolveAudioUrl>>
+      ) => {
         recSessionRef.current += 1;
         const currentSession = recSessionRef.current;
 
-        queuedIdsRef.current = new Set([track.videoId]);
+        queuedIdsRef.current = new Set([target.videoId]);
         await TrackPlayer.reset();
         await TrackPlayer.add({
-          id: track.videoId,
+          id: target.videoId,
           url: resolved.url,
-          title: track.title,
-          artist: track.artist,
-          artwork: track.thumbnail || undefined,
+          title: target.title,
+          artist: target.artist,
+          artwork: target.thumbnail || undefined,
           contentType: resolved.mimeType,
+          headers: resolved.headers,
           userAgent: resolved.userAgent,
         });
         await TrackPlayer.play();
 
         setRecentlyPlayed((prev) => {
-          saveRecentlyPlayed(track, prev).then(setRecentlyPlayed);
+          saveRecentlyPlayed(target, prev).then(setRecentlyPlayed);
           return prev;
         });
 
-        enqueueRecommendations(track.videoId, currentSession);
+        enqueueRecommendations(target.videoId, currentSession);
+      };
+
+      try {
+        const resolved = await resolveAudioUrl(track.videoId);
+        await startResolvedTrack(track, resolved);
       } catch (err) {
+        if (err instanceof AudioResolveError && err.isUnplayable) {
+          setStatusMessage(
+            `Lagu tidak tersedia (${err.diagnostics}). Mencari versi alternatif...`
+          );
+          try {
+            const alternatives = await searchSongs(
+              `${track.title} ${track.artist} audio`
+            );
+            const alt = alternatives.find(
+              (item) => item.videoId !== track.videoId
+            );
+            if (alt) {
+              const altResolved = await resolveAudioUrl(alt.videoId);
+              setStatusMessage(null);
+              await startResolvedTrack(alt, altResolved);
+              return;
+            }
+          } catch (altErr) {
+            setStatusMessage(
+              altErr instanceof Error
+                ? altErr.message
+                : `Alternatif juga gagal (${err.diagnostics})`
+            );
+            return;
+          }
+        }
+
         setStatusMessage(
           err instanceof Error
             ? err.message
-            : "Stream audio gagal dimuat. Coba lagu lain."
+            : "Gagal mengambil stream audio."
         );
       } finally {
         setResolvingId(null);
