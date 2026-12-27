@@ -7,7 +7,7 @@ export interface Track {
 }
 
 export interface LyricLine {
-  time: number; // seconds
+  time: number;
   text: string;
 }
 
@@ -41,14 +41,23 @@ export interface Playlist {
   updatedAt: number;
 }
 
+export interface PlayStatEntry {
+  track: Track;
+  count: number;
+  lastPlayedAt: number;
+}
+
 export interface CloudLibraryData {
+  schemaVersion?: number;
   profile: UserProfile;
   likedSongs: Track[];
   playlists: Playlist[];
   recentlyPlayed: Track[];
+  playStats?: Record<string, PlayStatEntry>;
 }
 
 export interface AccountBackupPayload extends CloudLibraryData {
+  schemaVersion: number;
   version: number;
   exportedAt: string;
 }

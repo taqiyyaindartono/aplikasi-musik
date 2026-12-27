@@ -14,8 +14,7 @@ GOOGLE_THUMB_SIZE_PATTERN = re.compile(r"=w\d+-h\d+[^&]*$")
 
 app = FastAPI(
     title="VocaStream Vercel Python API",
-    description="Lightweight search, recommendations, and stream redirect API for Vercel Serverless.",
-    version="2.0.0",
+    version="3.0.0",
 )
 
 app.add_middleware(
@@ -60,6 +59,33 @@ def _format_artists(artists: Optional[List[Any]]) -> str:
     return ", ".join(names) or "Unknown Artist"
 
 
+def _format_seconds_to_mmss(total_seconds: Any) -> str:
+    try:
+        secs = int(float(total_seconds))
+        if secs <= 0:
+            return ""
+        mins = secs // 60
+        rem = secs % 60
+        return f"{mins}:{rem:02d}"
+    except Exception:
+        return ""
+
+
+def _enrich_missing_metadata(item: Dict[str, str]) -> Dict[str, str]:
+    if item["duration"] and item["artist"] != "Unknown Artist":
+        return item
+    try:
+        song = _get_ytmusic().get_song(item["videoId"])
+        details = (song or {}).get("videoDetails") or {}
+        if not item["duration"]:
+            item["duration"] = _format_seconds_to_mmss(details.get("lengthSeconds"))
+        if item["artist"] == "Unknown Artist" and details.get("author"):
+            item["artist"] = str(details["author"])
+    except Exception:
+        pass
+    return item
+
+
 def _get_cookiefile_path() -> Optional[str]:
     cookies_env = os.getenv("YOUTUBE_COOKIES", "").strip()
     if cookies_env:
@@ -77,29 +103,63 @@ async def health():
 
 @app.get("/api/py/search")
 async def search_tracks(
-    q: str = Query(..., min_length=1, description="Search query for YouTube Music"),
-    limit: int = Query(20, ge=1, le=50),
+    q: str = Query(..., min_length=1),
+    limit: int = Query(30, ge=1, le=50),
 ):
+    ytm = _get_ytmusic()
+    cleaned = q.strip()
+    songs: List[Dict[str, Any]] = []
+    videos: List[Dict[str, Any]] = []
+
     try:
-        raw_results = _get_ytmusic().search(q.strip(), filter="songs", limit=limit)
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Search failed: {exc}")
+        songs = ytm.search(cleaned, filter="songs", limit=min(limit, 25)) or []
+    except Exception:
+        songs = []
 
+    try:
+        videos = ytm.search(cleaned, filter="videos", limit=min(limit, 15)) or []
+    except Exception:
+        videos = []
+
+    if not songs and not videos:
+        try:
+            fallback_all = ytm.search(cleaned, limit=limit) or []
+            songs = [
+                x for x in fallback_all
+                if x.get("resultType") in ("song", "video") and x.get("videoId")
+            ]
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Search failed: {exc}")
+
+    seen = set()
     results: List[Dict[str, str]] = []
-    for item in raw_results:
-        video_id = item.get("videoId")
-        if not video_id:
-            continue
+    enriched_count = 0
 
-        results.append(
-            {
-                "videoId": video_id,
-                "title": item.get("title") or "Unknown Title",
-                "artist": _format_artists(item.get("artists")),
-                "thumbnail": _extract_best_thumbnail(item.get("thumbnails")),
-                "duration": item.get("duration") or "",
-            }
-        )
+    for item in songs + videos:
+        video_id = item.get("videoId")
+        if not video_id or video_id in seen:
+            continue
+        seen.add(video_id)
+
+        duration = item.get("duration") or ""
+        if not duration and item.get("duration_seconds"):
+            duration = _format_seconds_to_mmss(item.get("duration_seconds"))
+
+        record = {
+            "videoId": video_id,
+            "title": item.get("title") or "Unknown Title",
+            "artist": _format_artists(item.get("artists")),
+            "thumbnail": _extract_best_thumbnail(item.get("thumbnails")),
+            "duration": duration,
+        }
+
+        if (not record["duration"] or record["artist"] == "Unknown Artist") and enriched_count < 3:
+            record = _enrich_missing_metadata(record)
+            enriched_count += 1
+
+        results.append(record)
+        if len(results) >= limit:
+            break
 
     return results
 
@@ -107,14 +167,15 @@ async def search_tracks(
 @app.get("/api/py/recommendations/{video_id}")
 async def get_recommendations(
     video_id: str,
-    limit: int = Query(15, ge=1, le=30),
+    limit: int = Query(25, ge=1, le=40),
 ):
-    """Fetch related / Up Next songs using ytmusic.get_watch_playlist."""
     if not VIDEO_ID_PATTERN.match(video_id):
         raise HTTPException(status_code=400, detail="Invalid video_id format.")
 
     try:
-        watch = _get_ytmusic().get_watch_playlist(videoId=video_id, limit=limit)
+        watch = _get_ytmusic().get_watch_playlist(
+            videoId=video_id, limit=limit, radio=True
+        )
     except Exception as exc:
         raise HTTPException(
             status_code=502, detail=f"Failed to fetch recommendations: {exc}"
@@ -131,17 +192,43 @@ async def get_recommendations(
         seen.add(vid)
 
         thumbs = item.get("thumbnail") or item.get("thumbnails")
+        duration = item.get("length") or item.get("duration") or ""
+        title = item.get("title") or ""
+        if not title:
+            continue
+
         results.append(
             {
                 "videoId": vid,
-                "title": item.get("title") or "Unknown Title",
+                "title": title,
                 "artist": _format_artists(item.get("artists")),
                 "thumbnail": _extract_best_thumbnail(thumbs),
-                "duration": item.get("length") or item.get("duration") or "",
+                "duration": duration,
             }
         )
 
     return results
+
+
+@app.get("/api/py/lyrics/{video_id}")
+async def get_ytmusic_lyrics(video_id: str):
+    if not VIDEO_ID_PATTERN.match(video_id):
+        raise HTTPException(status_code=400, detail="Invalid video_id format.")
+
+    ytm = _get_ytmusic()
+    try:
+        watch = ytm.get_watch_playlist(videoId=video_id, limit=1)
+        lyrics_browse_id = (watch or {}).get("lyrics")
+        if not lyrics_browse_id:
+            return {"plain": None, "source": None}
+        lyrics_data = ytm.get_lyrics(lyrics_browse_id)
+        plain_text = (lyrics_data or {}).get("lyrics")
+        if plain_text and str(plain_text).strip():
+            return {"plain": str(plain_text).strip(), "source": "YouTube Music"}
+    except Exception:
+        pass
+
+    return {"plain": None, "source": None}
 
 
 @app.get("/api/py/stream/{video_id}")

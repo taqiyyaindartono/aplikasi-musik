@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { Track } from "@/types/music";
+import { useLibraryStore } from "@/store/useLibraryStore";
 
 const RECENT_STORAGE_KEY = "vocastream:recently-played";
 const VOLUME_STORAGE_KEY = "vocastream:volume";
@@ -198,6 +199,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       currentTime: 0,
       duration: 0,
     });
+    useLibraryStore.getState().recordPlayStat(track);
     directPlayHandler?.(track.videoId);
   },
 
@@ -231,6 +233,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       currentTime: 0,
       duration: 0,
     });
+    useLibraryStore.getState().recordPlayStat(track);
     directPlayHandler?.(track.videoId);
   },
 
@@ -375,6 +378,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
           currentTime: 0,
           duration: 0,
         });
+        useLibraryStore.getState().recordPlayStat(candidate);
+        directPlayHandler?.(candidate.videoId);
         return;
       }
     }

@@ -5,6 +5,7 @@ import {
   Check,
   Heart,
   ListPlus,
+  Music,
   Pause,
   Play,
   Plus,
@@ -71,29 +72,27 @@ function TrackRowComponent({
           handleRowClick();
         }
       }}
-      className={`group flex items-center gap-3 rounded-xl px-2.5 sm:px-3 py-2.5 transition-colors cursor-pointer select-none ${
-        isActive
-          ? "bg-emerald-500/12 ring-1 ring-emerald-500/25"
-          : "hover:bg-zinc-900"
+      className={`group flex items-center gap-3 rounded-lg px-2.5 sm:px-3 py-2 transition-colors cursor-pointer select-none ${
+        isActive ? "bg-[#212121]" : "hover:bg-[#212121]"
       }`}
     >
       {typeof index === "number" && (
-        <div className="hidden sm:flex w-6 shrink-0 items-center justify-center font-mono text-xs text-zinc-500">
+        <div className="hidden sm:flex w-6 shrink-0 items-center justify-center font-mono text-xs text-[#AAAAAA]">
           {isPlayingThis ? (
             <span className="flex items-end gap-[2px] h-3.5">
-              <span className="w-[2.5px] bg-emerald-400 rounded-full animate-eq-1" />
-              <span className="w-[2.5px] bg-emerald-400 rounded-full animate-eq-2" />
-              <span className="w-[2.5px] bg-emerald-400 rounded-full animate-eq-3" />
+              <span className="w-[2.5px] bg-[#10B981] rounded-full animate-eq-1" />
+              <span className="w-[2.5px] bg-[#10B981] rounded-full animate-eq-2" />
+              <span className="w-[2.5px] bg-[#10B981] rounded-full animate-eq-3" />
             </span>
           ) : (
-            <span className={isActive ? "text-emerald-400 font-semibold" : ""}>
+            <span className={isActive ? "text-[#10B981] font-semibold" : ""}>
               {index + 1}
             </span>
           )}
         </div>
       )}
 
-      <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-zinc-800 ring-1 ring-white/10">
+      <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md bg-[#212121]">
         {track.thumbnail ? (
           <img
             src={track.thumbnail}
@@ -103,12 +102,12 @@ function TrackRowComponent({
             className="h-full w-full object-cover"
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-xs text-zinc-500">
-            ♪
+          <div className="flex h-full w-full items-center justify-center text-[#AAAAAA]">
+            <Music className="h-4 w-4" />
           </div>
         )}
         <div
-          className={`absolute inset-0 flex items-center justify-center bg-black/50 transition-opacity ${
+          className={`absolute inset-0 flex items-center justify-center bg-black/55 transition-opacity ${
             isActive ? "opacity-100" : "opacity-0 group-hover:opacity-100"
           }`}
         >
@@ -123,12 +122,12 @@ function TrackRowComponent({
       <div className="min-w-0 flex-1 pr-1">
         <p
           className={`truncate text-sm font-medium leading-snug ${
-            isActive ? "text-emerald-400" : "text-zinc-100"
+            isActive ? "text-[#10B981]" : "text-white"
           }`}
         >
           {track.title}
         </p>
-        <p className="truncate text-xs text-zinc-400 mt-0.5">{track.artist}</p>
+        <p className="truncate text-xs text-[#AAAAAA] mt-0.5">{track.artist}</p>
       </div>
 
       <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
@@ -142,8 +141,8 @@ function TrackRowComponent({
           aria-label={isLiked ? "Hapus dari Lagu Disukai" : "Sukai lagu"}
           className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors cursor-pointer ${
             isLiked
-              ? "text-rose-400 hover:bg-rose-500/15"
-              : "text-zinc-400 hover:bg-white/10 hover:text-white"
+              ? "text-[#10B981] hover:bg-[#121212]"
+              : "text-[#AAAAAA] hover:bg-[#121212] hover:text-white"
           }`}
         >
           <Heart className={`h-4 w-4 ${isLiked ? "fill-current" : ""}`} />
@@ -157,7 +156,7 @@ function TrackRowComponent({
           }}
           title="Tambah ke Playlist"
           aria-label="Tambah ke Playlist"
-          className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+          className="flex h-8 w-8 items-center justify-center rounded-full text-[#AAAAAA] hover:bg-[#121212] hover:text-white transition-colors cursor-pointer"
         >
           <Plus className="h-4 w-4" />
         </button>
@@ -167,10 +166,10 @@ function TrackRowComponent({
           onClick={handleAddToQueue}
           title="Tambahkan ke antrean"
           aria-label="Tambahkan ke antrean"
-          className="hidden sm:flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 opacity-0 group-hover:opacity-100 hover:bg-white/10 hover:text-white transition-opacity cursor-pointer"
+          className="hidden sm:flex h-8 w-8 items-center justify-center rounded-full text-[#AAAAAA] opacity-0 group-hover:opacity-100 hover:bg-[#121212] hover:text-white transition-opacity cursor-pointer"
         >
           {justQueued ? (
-            <Check className="h-4 w-4 text-emerald-400" />
+            <Check className="h-4 w-4 text-[#10B981]" />
           ) : (
             <ListPlus className="h-4 w-4" />
           )}
@@ -185,14 +184,14 @@ function TrackRowComponent({
             }}
             title="Hapus dari playlist"
             aria-label="Hapus dari playlist"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 hover:bg-red-500/15 hover:text-red-400 transition-colors cursor-pointer"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-[#AAAAAA] hover:bg-[#121212] hover:text-red-400 transition-colors cursor-pointer"
           >
             <Trash2 className="h-4 w-4" />
           </button>
         )}
       </div>
 
-      <span className="w-10 sm:w-11 shrink-0 text-right font-mono text-xs tabular-nums text-zinc-500">
+      <span className="w-10 sm:w-11 shrink-0 text-right font-mono text-xs tabular-nums text-[#AAAAAA]">
         {track.duration || "--:--"}
       </span>
     </div>

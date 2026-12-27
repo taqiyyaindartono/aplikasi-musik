@@ -44,7 +44,7 @@ function mapFirebaseError(err: unknown): string {
     case "auth/popup-closed-by-user":
       return "Jendela login Google ditutup sebelum selesai.";
     case "auth/popup-blocked":
-      return "Popup diblokir browser. Izinkan popup untuk situs ini lalu coba lagi.";
+      return "Popup diblokir browser. Izinkan popup lalu coba lagi.";
     case "auth/invalid-credential":
     case "auth/wrong-password":
     case "auth/user-not-found":
@@ -52,11 +52,11 @@ function mapFirebaseError(err: unknown): string {
     case "auth/email-already-in-use":
       return "Email sudah terdaftar. Silakan pilih tab Masuk.";
     case "auth/weak-password":
-      return "Password terlalu lemah (minimal 6 karakter).";
+      return "Password minimal 6 karakter.";
     case "auth/invalid-email":
       return "Format email tidak valid.";
     case "auth/unauthorized-domain":
-      return "Domain belum terdaftar di Firebase Authentication → Authorized domains.";
+      return "Domain belum terdaftar di Firebase Authorized domains.";
     default:
       return (err as Error)?.message || "Autentikasi gagal.";
   }
@@ -79,7 +79,6 @@ export function AccountView() {
 
   const recentlyPlayed = usePlayerStore((s) => s.recentlyPlayed);
 
-  // Auth form state
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -89,11 +88,9 @@ export function AccountView() {
     message: string;
   } | null>(null);
 
-  // Profile form state
   const [nameInput, setNameInput] = useState(profile.displayName);
   const [profileSaved, setProfileSaved] = useState(false);
 
-  // Backup/Restore state
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [backupNotice, setBackupNotice] = useState<{
     ok: boolean;
@@ -111,7 +108,7 @@ export function AccountView() {
     setAuthFeedback(null);
     try {
       await signInWithPopup(auth, getGoogleProvider());
-      setAuthFeedback({ ok: true, message: "Berhasil masuk dengan Google!" });
+      setAuthFeedback({ ok: true, message: "Berhasil masuk dengan Google." });
     } catch (err) {
       setAuthFeedback({ ok: false, message: mapFirebaseError(err) });
     } finally {
@@ -130,12 +127,12 @@ export function AccountView() {
     try {
       if (authMode === "login") {
         await signInWithEmailAndPassword(auth, email.trim(), password);
-        setAuthFeedback({ ok: true, message: "Berhasil masuk!" });
+        setAuthFeedback({ ok: true, message: "Berhasil masuk." });
       } else {
         await createUserWithEmailAndPassword(auth, email.trim(), password);
         setAuthFeedback({
           ok: true,
-          message: "Akun berhasil dibuat & langsung masuk!",
+          message: "Akun berhasil dibuat dan langsung masuk.",
         });
       }
       setEmail("");
@@ -200,7 +197,7 @@ export function AccountView() {
     try {
       const text = await file.text();
       const parsed = JSON.parse(text);
-      const result = importBackupPayload(parsed);
+      const result = importBackupPayload(parsed, "merge");
       setBackupNotice(result);
     } catch {
       setBackupNotice({
@@ -218,56 +215,51 @@ export function AccountView() {
         <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">
           Akun &amp; Sinkronisasi
         </h1>
-        <p className="mt-1 text-xs sm:text-sm text-zinc-400">
-          Masuk untuk menyinkronkan Playlist, Lagu Disukai, dan Riwayat Putar ke
-          Firebase Firestore di semua perangkat.
+        <p className="mt-1 text-xs sm:text-sm text-[#AAAAAA]">
+          Kelola profil, sinkronisasi cloud, backup lokal, dan aplikasi Android.
         </p>
       </div>
 
-      {/* Stats Strip */}
       <div className="grid grid-cols-3 gap-3">
-        <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-4">
-          <Heart className="h-4 w-4 text-rose-400" />
+        <div className="rounded-xl border border-[#212121] bg-[#121212] p-4">
+          <Heart className="h-4 w-4 text-[#10B981]" />
           <p className="mt-2 font-display text-2xl font-bold text-white">
             {likedSongs.length}
           </p>
-          <p className="text-xs text-zinc-400">Lagu Disukai</p>
+          <p className="text-xs text-[#AAAAAA]">Lagu Disukai</p>
         </div>
-        <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-4">
-          <ListMusic className="h-4 w-4 text-emerald-400" />
+        <div className="rounded-xl border border-[#212121] bg-[#121212] p-4">
+          <ListMusic className="h-4 w-4 text-[#10B981]" />
           <p className="mt-2 font-display text-2xl font-bold text-white">
             {playlists.length}
           </p>
-          <p className="text-xs text-zinc-400">Playlist</p>
+          <p className="text-xs text-[#AAAAAA]">Playlist</p>
         </div>
-        <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-4">
-          <History className="h-4 w-4 text-sky-400" />
+        <div className="rounded-xl border border-[#212121] bg-[#121212] p-4">
+          <History className="h-4 w-4 text-[#10B981]" />
           <p className="mt-2 font-display text-2xl font-bold text-white">
             {recentlyPlayed.length}
           </p>
-          <p className="text-xs text-zinc-400">Riwayat Putar</p>
+          <p className="text-xs text-[#AAAAAA]">Riwayat Putar</p>
         </div>
       </div>
 
-      {/* 1. Firebase Auth & Cloud Firestore Sync Card */}
-      <section className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5 sm:p-6 space-y-5">
+      <section className="rounded-xl border border-[#212121] bg-[#121212] p-5 sm:p-6 space-y-5">
         {!isFirebaseConfigured ? (
-          <div className="flex items-start gap-3 rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 text-xs text-amber-200">
-            <CloudOff className="h-5 w-5 shrink-0 text-amber-400 mt-0.5" />
+          <div className="flex items-start gap-3 rounded-lg border border-[#212121] bg-[#030303] p-4 text-xs text-[#AAAAAA]">
+            <CloudOff className="h-5 w-5 shrink-0 text-[#AAAAAA] mt-0.5" />
             <div className="space-y-1">
-              <p className="font-semibold text-amber-100">
-                Mode Tamu (Lokal) Aktif
-              </p>
-              <p className="text-amber-200/80 leading-relaxed">
-                Tambahkan environment variables{" "}
-                <span className="font-mono">NEXT_PUBLIC_FIREBASE_*</span> di
-                Vercel untuk mengaktifkan Login Google/Email &amp; sinkronisasi
-                Cloud Firestore.
+              <p className="font-semibold text-white">Mode Tamu (Lokal)</p>
+              <p className="leading-relaxed">
+                Data disimpan aman di penyimpanan lokal browser. Tambahkan{" "}
+                <span className="font-mono text-white">
+                  NEXT_PUBLIC_FIREBASE_*
+                </span>{" "}
+                jika ingin mengaktifkan Login Google/Email dan Firestore Sync.
               </p>
             </div>
           </div>
         ) : authUser ? (
-          /* Logged-in Cloud Profile */
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3.5 min-w-0">
@@ -277,11 +269,11 @@ export function AccountView() {
                     alt={profile.displayName}
                     loading="lazy"
                     decoding="async"
-                    className="h-14 w-14 shrink-0 rounded-2xl object-cover ring-1 ring-white/15"
+                    className="h-14 w-14 shrink-0 rounded-xl object-cover border border-[#212121]"
                   />
                 ) : (
                   <div
-                    className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${profile.avatarColor} font-display text-lg font-bold text-zinc-950`}
+                    className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-xl ${profile.avatarColor} font-display text-lg font-bold text-white`}
                   >
                     {getInitials(profile.displayName)}
                   </div>
@@ -291,20 +283,20 @@ export function AccountView() {
                     <h2 className="truncate font-display text-lg font-bold text-white">
                       {profile.displayName}
                     </h2>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300 ring-1 ring-emerald-500/30">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#212121] px-2.5 py-0.5 text-[10px] font-semibold text-[#10B981]">
                       <Cloud className="h-3 w-3" />
                       {syncStatus === "syncing"
-                        ? "Menyinkronkan..."
+                        ? "Menyinkronkan"
                         : syncStatus === "error"
                           ? "Sync Error"
                           : "Firestore Sync"}
                     </span>
                   </div>
-                  <p className="truncate text-xs text-zinc-400 mt-0.5">
+                  <p className="truncate text-xs text-[#AAAAAA] mt-0.5">
                     {authUser.email}
                   </p>
                   {lastSyncedAt && (
-                    <p className="text-[11px] text-zinc-500 mt-0.5">
+                    <p className="text-[11px] text-[#71717A] mt-0.5">
                       Terakhir sinkron:{" "}
                       {new Date(lastSyncedAt).toLocaleTimeString("id-ID")}
                     </p>
@@ -317,7 +309,7 @@ export function AccountView() {
                   type="button"
                   onClick={handleManualSync}
                   disabled={syncStatus === "syncing"}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/12 disabled:opacity-50 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#212121] bg-[#030303] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#212121] disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   <RefreshCw
                     className={`h-3.5 w-3.5 ${
@@ -329,7 +321,7 @@ export function AccountView() {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/25 bg-red-500/10 px-3.5 py-2 text-xs font-semibold text-red-300 hover:bg-red-500/20 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/30 bg-[#030303] px-3.5 py-2 text-xs font-semibold text-red-400 hover:bg-[#212121] transition-colors cursor-pointer"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   Keluar
@@ -338,36 +330,33 @@ export function AccountView() {
             </div>
 
             {syncError && (
-              <div className="flex items-start gap-2 rounded-xl bg-red-500/12 p-3 text-xs text-red-200 ring-1 ring-red-500/25">
+              <div className="flex items-start gap-2 rounded-lg border border-red-500/30 bg-[#030303] p-3 text-xs text-red-300">
                 <XCircle className="h-4 w-4 shrink-0 text-red-400 mt-0.5" />
                 <span>{syncError}</span>
               </div>
             )}
           </div>
         ) : (
-          /* Guest Login / Register Form */
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#212121] text-[#10B981]">
                 <Cloud className="h-5 w-5" />
               </div>
               <div>
                 <h2 className="font-display text-base font-bold text-white">
                   Masuk / Daftar Akun Cloud
                 </h2>
-                <p className="text-xs text-zinc-400">
-                  Simpan &amp; sinkronkan koleksi musikmu otomatis lewat
-                  Firebase
+                <p className="text-xs text-[#AAAAAA]">
+                  Sinkronkan koleksi musikmu otomatis dengan Firebase
                 </p>
               </div>
             </div>
 
-            {/* Google OAuth Button */}
             <button
               type="button"
               disabled={authLoading}
               onClick={handleGoogleLogin}
-              className="flex w-full items-center justify-center gap-2.5 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-zinc-950 hover:bg-zinc-200 disabled:opacity-50 transition-colors cursor-pointer"
+              className="flex w-full items-center justify-center gap-2.5 rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-[#030303] hover:bg-zinc-200 disabled:opacity-50 transition-colors cursor-pointer"
             >
               <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
                 <path
@@ -391,25 +380,24 @@ export function AccountView() {
             </button>
 
             <div className="relative flex items-center py-1">
-              <div className="flex-grow border-t border-white/10" />
-              <span className="mx-3 text-[11px] uppercase tracking-wider text-zinc-500">
+              <div className="flex-grow border-t border-[#212121]" />
+              <span className="mx-3 text-[11px] uppercase tracking-wider text-[#AAAAAA]">
                 atau dengan email
               </span>
-              <div className="flex-grow border-t border-white/10" />
+              <div className="flex-grow border-t border-[#212121]" />
             </div>
 
-            {/* Login / Register Mode Switch */}
-            <div className="inline-flex rounded-xl bg-white/[0.05] p-1">
+            <div className="inline-flex rounded-lg bg-[#030303] border border-[#212121] p-1">
               <button
                 type="button"
                 onClick={() => {
                   setAuthMode("login");
                   setAuthFeedback(null);
                 }}
-                className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                className={`rounded-md px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                   authMode === "login"
-                    ? "bg-emerald-500 text-zinc-950"
-                    : "text-zinc-400 hover:text-white"
+                    ? "bg-white text-[#030303]"
+                    : "text-[#AAAAAA] hover:text-white"
                 }`}
               >
                 Masuk
@@ -420,10 +408,10 @@ export function AccountView() {
                   setAuthMode("register");
                   setAuthFeedback(null);
                 }}
-                className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                className={`rounded-md px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                   authMode === "register"
-                    ? "bg-emerald-500 text-zinc-950"
-                    : "text-zinc-400 hover:text-white"
+                    ? "bg-white text-[#030303]"
+                    : "text-[#AAAAAA] hover:text-white"
                 }`}
               >
                 Daftar Baru
@@ -432,14 +420,14 @@ export function AccountView() {
 
             <form onSubmit={handleEmailAuth} className="space-y-3">
               <div className="relative">
-                <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+                <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#AAAAAA]" />
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Email kamu"
-                  className="w-full rounded-xl border border-white/10 bg-white/[0.06] py-2.5 pl-10 pr-3.5 text-sm text-white placeholder:text-zinc-500 focus:border-emerald-500/60 focus:outline-none"
+                  className="w-full rounded-lg border border-[#212121] bg-[#030303] py-2.5 pl-10 pr-3.5 text-sm text-white placeholder:text-[#71717A] focus:border-[#10B981] focus:outline-none"
                 />
               </div>
 
@@ -450,13 +438,13 @@ export function AccountView() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Password (min. 6 karakter)"
-                className="w-full rounded-xl border border-white/10 bg-white/[0.06] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-emerald-500/60 focus:outline-none"
+                className="w-full rounded-lg border border-[#212121] bg-[#030303] px-3.5 py-2.5 text-sm text-white placeholder:text-[#71717A] focus:border-[#10B981] focus:outline-none"
               />
 
               <button
                 type="submit"
                 disabled={authLoading}
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-xs font-bold text-zinc-950 hover:bg-emerald-400 disabled:opacity-50 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-lg bg-[#10B981] px-5 py-2.5 text-xs font-bold text-[#030303] hover:bg-emerald-400 disabled:opacity-50 transition-colors cursor-pointer"
               >
                 {authLoading ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -475,16 +463,16 @@ export function AccountView() {
 
             {authFeedback && (
               <div
-                className={`flex items-start gap-2.5 rounded-xl p-3 text-xs ring-1 ${
+                className={`flex items-start gap-2.5 rounded-lg border p-3 text-xs bg-[#030303] ${
                   authFeedback.ok
-                    ? "bg-emerald-500/12 text-emerald-200 ring-emerald-500/30"
-                    : "bg-red-500/12 text-red-200 ring-red-500/30"
+                    ? "border-[#10B981]/40 text-[#10B981]"
+                    : "border-red-500/40 text-red-300"
                 }`}
               >
                 {authFeedback.ok ? (
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400 mt-0.5" />
+                  <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
                 ) : (
-                  <XCircle className="h-4 w-4 shrink-0 text-red-400 mt-0.5" />
+                  <XCircle className="h-4 w-4 shrink-0 mt-0.5" />
                 )}
                 <span>{authFeedback.message}</span>
               </div>
@@ -493,18 +481,17 @@ export function AccountView() {
         )}
       </section>
 
-      {/* 2. User Profile Customization Card */}
-      <section className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5 sm:p-6 space-y-5">
+      <section className="rounded-xl border border-[#212121] bg-[#121212] p-5 sm:p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center gap-4">
           <div
-            className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${profile.avatarColor} font-display text-xl font-bold text-zinc-950 shadow-lg`}
+            className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-xl ${profile.avatarColor} font-display text-xl font-bold text-white`}
           >
             {getInitials(nameInput || profile.displayName)}
           </div>
           <div className="flex-1 space-y-2">
             <label
               htmlFor="account-display-name"
-              className="block text-xs font-semibold uppercase tracking-wider text-zinc-400"
+              className="block text-xs font-semibold uppercase tracking-wider text-[#AAAAAA]"
             >
               Nama Tampilan
             </label>
@@ -515,12 +502,12 @@ export function AccountView() {
                 value={nameInput}
                 onChange={(e) => setNameInput(e.target.value)}
                 placeholder="Nama kamu..."
-                className="flex-1 rounded-xl border border-white/10 bg-white/[0.06] px-3.5 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-emerald-500/60 focus:outline-none"
+                className="flex-1 rounded-lg border border-[#212121] bg-[#030303] px-3.5 py-2 text-sm text-white placeholder:text-[#71717A] focus:border-[#10B981] focus:outline-none"
               />
               <button
                 type="button"
                 onClick={handleSaveProfile}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-emerald-400 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-white px-4 py-2 text-xs font-bold text-[#030303] hover:bg-zinc-200 transition-colors cursor-pointer"
               >
                 {profileSaved ? (
                   <>
@@ -539,22 +526,22 @@ export function AccountView() {
         </div>
 
         <div>
-          <span className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
+          <span className="block text-xs font-semibold uppercase tracking-wider text-[#AAAAAA] mb-2">
             Warna Avatar
           </span>
           <div className="flex items-center gap-2.5">
-            {AVATAR_COLORS.map((grad) => {
-              const selected = profile.avatarColor === grad;
+            {AVATAR_COLORS.map((bg) => {
+              const selected = profile.avatarColor === bg;
               return (
                 <button
-                  key={grad}
+                  key={bg}
                   type="button"
-                  onClick={() => updateProfile({ avatarColor: grad })}
+                  onClick={() => updateProfile({ avatarColor: bg })}
                   aria-label="Pilih warna avatar"
-                  className={`h-8 w-8 rounded-full bg-gradient-to-br ${grad} transition-transform cursor-pointer ${
+                  className={`h-8 w-8 rounded-full ${bg} transition-opacity cursor-pointer ${
                     selected
-                      ? "scale-110 ring-2 ring-white ring-offset-2 ring-offset-[#09090C]"
-                      : "opacity-75 hover:opacity-100"
+                      ? "ring-2 ring-white ring-offset-2 ring-offset-[#121212]"
+                      : "opacity-70 hover:opacity-100"
                   }`}
                 />
               );
@@ -563,17 +550,16 @@ export function AccountView() {
         </div>
       </section>
 
-      {/* 3. Download Native Android App (.apk) */}
-      <section className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.06] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <section className="rounded-xl border border-[#212121] bg-[#121212] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3.5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-500/35">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#212121] text-[#10B981]">
             <Smartphone className="h-5 w-5" />
           </div>
           <div>
             <h2 className="font-display text-base font-bold text-white">
               Aplikasi Android Native (VocaStream)
             </h2>
-            <p className="mt-0.5 text-xs text-zinc-400 leading-relaxed">
+            <p className="mt-0.5 text-xs text-[#AAAAAA] leading-relaxed">
               Pemutaran latar belakang asli Android, kontrol layar kunci penuh,
               dan lebih hemat baterai.
             </p>
@@ -584,26 +570,25 @@ export function AccountView() {
           href="https://github.com/taqiyyaindartono/aplikasi-musik/releases/latest/download/VocaStream.apk"
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-bold text-zinc-950 hover:bg-emerald-400 transition-colors"
+          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-white px-4 py-2.5 text-xs font-bold text-[#030303] hover:bg-zinc-200 transition-colors"
         >
           <Download className="h-4 w-4" />
           <span>Download App Android (.apk)</span>
         </a>
       </section>
 
-      {/* 4. Export & Import JSON Backup */}
-      <section className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5 sm:p-6 space-y-4">
+      <section className="rounded-xl border border-[#212121] bg-[#121212] p-5 sm:p-6 space-y-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-500/15 text-sky-400 ring-1 ring-sky-500/30">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#212121] text-[#10B981]">
             <HardDrive className="h-5 w-5" />
           </div>
           <div>
             <h2 className="font-display text-base font-bold text-white">
-              Backup &amp; Pulihkan Lokal (.json)
+              Backup &amp; Gabungkan Data (.json)
             </h2>
-            <p className="text-xs text-zinc-400">
-              Cadangkan atau pindahkan Profil, Playlist, Lagu Disukai, dan
-              Riwayat secara offline
+            <p className="text-xs text-[#AAAAAA]">
+              Import akan menggabungkan (merge) playlist dan lagu disukai tanpa
+              menghapus koleksi yang sudah ada.
             </p>
           </div>
         </div>
@@ -612,7 +597,7 @@ export function AccountView() {
           <button
             type="button"
             onClick={handleExportBackup}
-            className="inline-flex items-center gap-2 rounded-xl bg-white text-zinc-950 px-4 py-2.5 text-xs font-bold hover:bg-zinc-200 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-lg bg-white text-[#030303] px-4 py-2.5 text-xs font-bold hover:bg-zinc-200 transition-colors cursor-pointer"
           >
             <Download className="h-4 w-4" />
             Export Backup (.json)
@@ -621,10 +606,10 @@ export function AccountView() {
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-4 py-2.5 text-xs font-semibold text-white hover:bg-white/12 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-lg border border-[#212121] bg-[#030303] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#212121] transition-colors cursor-pointer"
           >
-            <Upload className="h-4 w-4 text-sky-400" />
-            Import Backup (.json)
+            <Upload className="h-4 w-4 text-[#10B981]" />
+            Import &amp; Gabungkan (.json)
           </button>
 
           <input
@@ -638,16 +623,16 @@ export function AccountView() {
 
         {backupNotice && (
           <div
-            className={`flex items-start gap-2.5 rounded-xl p-3 text-xs ring-1 ${
+            className={`flex items-start gap-2.5 rounded-lg border p-3 text-xs bg-[#030303] ${
               backupNotice.ok
-                ? "bg-emerald-500/12 text-emerald-200 ring-emerald-500/30"
-                : "bg-red-500/12 text-red-200 ring-red-500/30"
+                ? "border-[#10B981]/40 text-[#10B981]"
+                : "border-red-500/40 text-red-300"
             }`}
           >
             {backupNotice.ok ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400 mt-0.5" />
+              <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
             ) : (
-              <XCircle className="h-4 w-4 shrink-0 text-red-400 mt-0.5" />
+              <XCircle className="h-4 w-4 shrink-0 mt-0.5" />
             )}
             <span>{backupNotice.message}</span>
           </div>

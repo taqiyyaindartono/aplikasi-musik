@@ -5,7 +5,8 @@ export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "").replace(
   ""
 );
 
-/** Search songs via same-origin Vercel Python API (/api/py/search). */
+const recommendationsSessionCache = new Map<string, Track[]>();
+
 export async function searchTracks(
   query: string,
   signal?: AbortSignal
@@ -19,12 +20,12 @@ export async function searchTracks(
   );
 
   if (!res.ok) {
-    let message = `Search failed (${res.status})`;
+    let message = `Pencarian gagal (${res.status})`;
     try {
       const data = await res.json();
       if (data?.detail) message = String(data.detail);
     } catch {
-      // ignore json parse error
+      // ignore
     }
     throw new Error(message);
   }
@@ -32,12 +33,14 @@ export async function searchTracks(
   return res.json();
 }
 
-/** Fetch recommended / Up Next songs via /api/py/recommendations/{videoId}. */
 export async function fetchRecommendations(
   videoId: string,
   signal?: AbortSignal
 ): Promise<Track[]> {
   if (!videoId) return [];
+
+  const cached = recommendationsSessionCache.get(videoId);
+  if (cached) return cached;
 
   const res = await fetch(
     `${API_URL}/api/py/recommendations/${encodeURIComponent(videoId)}`,
@@ -49,5 +52,27 @@ export async function fetchRecommendations(
   }
 
   const data = await res.json();
-  return Array.isArray(data) ? data : [];
+  const list: Track[] = Array.isArray(data) ? data : [];
+  if (list.length > 0) {
+    recommendationsSessionCache.set(videoId, list);
+  }
+  return list;
+}
+
+export async function fetchYtMusicLyrics(
+  videoId: string,
+  signal?: AbortSignal
+): Promise<{ plain: string | null; source?: string | null }> {
+  if (!videoId) return { plain: null };
+  try {
+    const res = await fetch(
+      `${API_URL}/api/py/lyrics/${encodeURIComponent(videoId)}`,
+      { signal }
+    );
+    if (!res.ok) return { plain: null };
+    return res.json();
+  } catch (err) {
+    if ((err as Error)?.name === "AbortError") throw err;
+    return { plain: null };
+  }
 }

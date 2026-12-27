@@ -30,7 +30,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#09090C",
+  themeColor: "#030303",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -74,7 +74,7 @@ export default function RootLayout({
       lang="id"
       className={`${jakarta.variable} ${outfit.variable} ${jetbrainsMono.variable} dark`}
     >
-      <body className="font-sans bg-[#09090C] text-zinc-100 min-h-screen selection:bg-emerald-500/30 selection:text-emerald-200 overscroll-none">
+      <body className="font-sans bg-[#030303] text-white min-h-screen selection:bg-[#10B981]/30 selection:text-white overscroll-none">
         <AppNavigation />
         <div className="md:pl-64 min-h-screen">{children}</div>
         <HistoryBackController />
