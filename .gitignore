@@ -31,9 +31,11 @@ backend/cache/
 *.m4a
 *.webm
 
-# Sensitive YouTube cookies
+# Sensitive YouTube cookies & Android signing keystores
 cookies.txt
 backend/cookies.txt
+*.keystore
+*.jks
 
 # OS & logs
 .DS_Store

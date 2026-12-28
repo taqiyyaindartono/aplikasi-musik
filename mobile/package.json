@@ -1,5 +1,5 @@
 {
-  "name": "vocastream-mobile",
+  "name": "tqmusic-mobile",
   "version": "1.0.0",
   "main": "index.ts",
   "private": true,
@@ -13,6 +13,9 @@
     "@expo/vector-icons": "^14.0.4",
     "@react-native-async-storage/async-storage": "1.23.1",
     "expo": "~52.0.37",
+    "expo-document-picker": "~13.0.3",
+    "expo-file-system": "~18.0.12",
+    "expo-sharing": "~13.0.1",
     "expo-status-bar": "~2.0.1",
     "react": "18.3.1",
     "react-native": "0.76.7",

@@ -610,13 +610,13 @@ export function AccountView() {
         </div>
 
         <a
-          href="https://github.com/taqiyyaindartono/aplikasi-musik/releases/latest/download/VocaStream.apk"
+          href="https://github.com/taqiyyaindartono/aplikasi-musik/releases/latest/download/TqMusic.apk"
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-white px-4 py-2.5 text-xs font-bold text-[#030303] hover:bg-zinc-200 transition-colors"
         >
           <Download className="h-4 w-4" />
-          <span>Download App Android (.apk)</span>
+          <span>TqMusic Android (.apk) v1.0.0</span>
         </a>
       </section>
 

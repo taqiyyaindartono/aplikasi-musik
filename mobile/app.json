@@ -1,26 +1,27 @@
 {
   "expo": {
-    "name": "VocaStream",
-    "slug": "vocastream",
+    "name": "TqMusic",
+    "slug": "tqmusic",
     "version": "1.0.0",
     "orientation": "portrait",
-    "scheme": "vocastream",
+    "scheme": "tqmusic",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#09090b",
+    "backgroundColor": "#030303",
     "splash": {
-      "backgroundColor": "#09090b"
+      "backgroundColor": "#030303"
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.vocastream.app",
+      "bundleIdentifier": "com.tqmusic.app",
       "infoPlist": {
         "UIBackgroundModes": ["audio"]
       }
     },
     "android": {
-      "package": "com.vocastream.app",
+      "package": "com.tqmusic.app",
+      "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#09090b"
+        "backgroundColor": "#030303"
       },
       "permissions": [
         "INTERNET",

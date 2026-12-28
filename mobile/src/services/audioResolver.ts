@@ -199,7 +199,8 @@ function normalizeMime(mime?: string): string {
 }
 
 function pickDirectAdaptiveAudio(
-  formats: InnertubeFormat[]
+  formats: InnertubeFormat[],
+  targetBitrate = 128000
 ): { url: string; mimeType: string } | null {
   const valid = formats.filter(
     (item) =>
@@ -217,7 +218,6 @@ function pickDirectAdaptiveAudio(
   const mp4 = valid.filter((f) => f.mimeType?.startsWith("audio/mp4"));
   const pool = mp4.length > 0 ? mp4 : valid;
 
-  const targetBitrate = 128000;
   const best = pool.reduce((a, b) => {
     const diffA = Math.abs((a.bitrate ?? 0) - targetBitrate);
     const diffB = Math.abs((b.bitrate ?? 0) - targetBitrate);
@@ -262,7 +262,8 @@ function describeFetchError(err: unknown): string {
 
 async function resolveViaInnertube(
   videoId: string,
-  diagnostics: string[]
+  diagnostics: string[],
+  targetBitrate: number
 ): Promise<{ stream: ResolvedAudioStream | null; unplayable: boolean }> {
   const visitorData = await getVisitorData();
   let sawUnplayable = false;
@@ -337,7 +338,7 @@ async function resolveViaInnertube(
       const progressive = data.streamingData?.formats ?? [];
 
       const picked =
-        pickDirectAdaptiveAudio(adaptive) ||
+        pickDirectAdaptiveAudio(adaptive, targetBitrate) ||
         pickDirectProgressiveFormat(progressive);
 
       if (picked) {
@@ -364,7 +365,8 @@ async function resolveViaInnertube(
 
 async function resolveViaInvidious(
   videoId: string,
-  diagnostics: string[]
+  diagnostics: string[],
+  targetBitrate: number
 ): Promise<ResolvedAudioStream | null> {
   for (const instance of INVIDIOUS_INSTANCES) {
     const host = instance.replace(/^https?:\/\//, "");
@@ -390,7 +392,7 @@ async function resolveViaInvidious(
       }));
 
       const picked =
-        pickDirectAdaptiveAudio(adaptive) ||
+        pickDirectAdaptiveAudio(adaptive, targetBitrate) ||
         pickDirectProgressiveFormat(progressive);
 
       if (picked) {
@@ -412,7 +414,8 @@ async function resolveViaInvidious(
 
 async function resolveViaPiped(
   videoId: string,
-  diagnostics: string[]
+  diagnostics: string[],
+  targetBitrate: number
 ): Promise<ResolvedAudioStream | null> {
   for (const instance of PIPED_INSTANCES) {
     const host = instance.replace(/^https?:\/\//, "");
@@ -432,7 +435,7 @@ async function resolveViaPiped(
         bitrate: s.bitrate ?? 0,
       }));
 
-      const picked = pickDirectAdaptiveAudio(streams);
+      const picked = pickDirectAdaptiveAudio(streams, targetBitrate);
       if (picked) {
         return {
           url: picked.url,
@@ -451,37 +454,54 @@ async function resolveViaPiped(
 }
 
 export async function resolveAudioUrl(
-  videoId: string
+  videoId: string,
+  options?: { dataSaver?: boolean }
 ): Promise<ResolvedAudioStream> {
+  const dataSaver = Boolean(options?.dataSaver);
+  const targetBitrate = dataSaver ? 64000 : 128000;
+  const cacheKey = `${videoId}:${dataSaver ? "low" : "std"}`;
+
   const now = Date.now();
-  const cached = streamCache.get(videoId);
+  const cached = streamCache.get(cacheKey);
   if (cached && cached.expiresAt > now) {
     return cached.stream;
   }
 
   const diagnostics: string[] = [];
 
-  const innertube = await resolveViaInnertube(videoId, diagnostics);
+  const innertube = await resolveViaInnertube(
+    videoId,
+    diagnostics,
+    targetBitrate
+  );
   if (innertube.stream) {
-    streamCache.set(videoId, {
+    streamCache.set(cacheKey, {
       stream: innertube.stream,
       expiresAt: now + STREAM_CACHE_TTL_MS,
     });
     return innertube.stream;
   }
 
-  const invidiousStream = await resolveViaInvidious(videoId, diagnostics);
+  const invidiousStream = await resolveViaInvidious(
+    videoId,
+    diagnostics,
+    targetBitrate
+  );
   if (invidiousStream) {
-    streamCache.set(videoId, {
+    streamCache.set(cacheKey, {
       stream: invidiousStream,
       expiresAt: now + STREAM_CACHE_TTL_MS,
     });
     return invidiousStream;
   }
 
-  const pipedStream = await resolveViaPiped(videoId, diagnostics);
+  const pipedStream = await resolveViaPiped(
+    videoId,
+    diagnostics,
+    targetBitrate
+  );
   if (pipedStream) {
-    streamCache.set(videoId, {
+    streamCache.set(cacheKey, {
       stream: pipedStream,
       expiresAt: now + STREAM_CACHE_TTL_MS,
     });
@@ -498,7 +518,8 @@ export async function resolveAudioUrl(
 
 export function clearAudioCache(videoId?: string): void {
   if (videoId) {
-    streamCache.delete(videoId);
+    streamCache.delete(`${videoId}:std`);
+    streamCache.delete(`${videoId}:low`);
   } else {
     streamCache.clear();
   }

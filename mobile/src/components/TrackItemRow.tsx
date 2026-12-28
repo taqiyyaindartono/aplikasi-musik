@@ -15,6 +15,8 @@ interface TrackItemRowProps {
   isActive: boolean;
   isLoading: boolean;
   onPress: (track: TrackItem) => void;
+  onOpenMenu?: (track: TrackItem) => void;
+  rightBadge?: string;
 }
 
 function TrackItemRowComponent({
@@ -22,6 +24,8 @@ function TrackItemRowComponent({
   isActive,
   isLoading,
   onPress,
+  onOpenMenu,
+  rightBadge,
 }: TrackItemRowProps) {
   return (
     <Pressable
@@ -37,12 +41,12 @@ function TrackItemRowComponent({
           <Image source={{ uri: track.thumbnail }} style={styles.cover} />
         ) : (
           <View style={styles.coverFallback}>
-            <Ionicons name="musical-note" size={20} color="#71717a" />
+            <Ionicons name="musical-note" size={20} color="#AAAAAA" />
           </View>
         )}
         {isLoading && (
           <View style={styles.loadingOverlay}>
-            <ActivityIndicator size="small" color="#10b981" />
+            <ActivityIndicator size="small" color="#FF0033" />
           </View>
         )}
       </View>
@@ -56,10 +60,21 @@ function TrackItemRowComponent({
         </Text>
         <Text numberOfLines={1} style={styles.artist}>
           {track.artist}
+          {track.duration ? ` • ${track.duration}` : ""}
         </Text>
       </View>
 
-      <Text style={styles.duration}>{track.duration || "--:--"}</Text>
+      {rightBadge ? <Text style={styles.badge}>{rightBadge}</Text> : null}
+
+      {onOpenMenu ? (
+        <Pressable
+          onPress={() => onOpenMenu(track)}
+          hitSlop={10}
+          style={styles.menuBtn}
+        >
+          <Ionicons name="ellipsis-vertical" size={18} color="#AAAAAA" />
+        </Pressable>
+      ) : null}
     </Pressable>
   );
 }
@@ -70,27 +85,27 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
     marginHorizontal: 12,
-    marginVertical: 3,
-    borderRadius: 12,
-    backgroundColor: "#18181b",
+    marginVertical: 2,
+    borderRadius: 10,
+    backgroundColor: "#121212",
   },
   rowActive: {
+    backgroundColor: "#212121",
     borderWidth: 1,
-    borderColor: "#10b981",
-    backgroundColor: "#13231d",
+    borderColor: "#FF0033",
   },
   rowPressed: {
     opacity: 0.78,
   },
   coverWrap: {
-    width: 50,
-    height: 50,
-    borderRadius: 8,
+    width: 48,
+    height: 48,
+    borderRadius: 6,
     overflow: "hidden",
-    backgroundColor: "#27272a",
+    backgroundColor: "#212121",
     marginRight: 12,
   },
   cover: {
@@ -104,30 +119,38 @@ const styles = StyleSheet.create({
   },
   loadingOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(9,9,11,0.7)",
+    backgroundColor: "rgba(3,3,3,0.72)",
     alignItems: "center",
     justifyContent: "center",
   },
   meta: {
     flex: 1,
-    marginRight: 10,
+    marginRight: 8,
   },
   title: {
-    color: "#f4f4f5",
-    fontSize: 15,
+    color: "#FFFFFF",
+    fontSize: 14,
     fontWeight: "600",
   },
   titleActive: {
-    color: "#10b981",
+    color: "#FF0033",
   },
   artist: {
-    color: "#a1a1aa",
-    fontSize: 13,
+    color: "#AAAAAA",
+    fontSize: 12,
     marginTop: 2,
   },
-  duration: {
-    color: "#71717a",
-    fontSize: 12,
+  badge: {
+    color: "#FF0033",
+    fontSize: 11,
+    fontWeight: "700",
+    marginRight: 6,
     fontVariant: ["tabular-nums"],
+  },
+  menuBtn: {
+    width: 32,
+    height: 32,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });
