@@ -13,8 +13,8 @@ VIDEO_ID_PATTERN = re.compile(r"^[a-zA-Z0-9_-]{6,20}$")
 GOOGLE_THUMB_SIZE_PATTERN = re.compile(r"=w\d+-h\d+[^&]*$")
 
 app = FastAPI(
-    title="VocaStream Vercel Python API",
-    version="3.0.0",
+    title="TqMusic Vercel Python API",
+    version="3.1.0",
 )
 
 app.add_middleware(
@@ -99,6 +99,35 @@ def _get_cookiefile_path() -> Optional[str]:
 @app.get("/api/py/health")
 async def health():
     return {"status": "ok"}
+
+
+@app.get("/api/py/suggestions")
+async def search_suggestions(q: str = Query("", max_length=120)):
+    cleaned = q.strip()
+    if len(cleaned) < 2:
+        return {"suggestions": []}
+    try:
+        raw = _get_ytmusic().get_search_suggestions(cleaned) or []
+        seen = set()
+        suggestions: List[str] = []
+        for item in raw:
+            text = ""
+            if isinstance(item, str):
+                text = item.strip()
+            elif isinstance(item, dict):
+                text = str(item.get("text") or "").strip()
+            if not text:
+                continue
+            key = text.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            suggestions.append(text)
+            if len(suggestions) >= 8:
+                break
+        return {"suggestions": suggestions}
+    except Exception:
+        return {"suggestions": []}
 
 
 @app.get("/api/py/search")

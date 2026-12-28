@@ -8,7 +8,6 @@ import {
   saveCloudLibrary,
 } from "@/lib/firebase";
 import { useLibraryStore } from "@/store/useLibraryStore";
-import { usePlayerStore } from "@/store/usePlayerStore";
 import { AuthUser } from "@/types/music";
 
 function toAuthUser(user: User | null): AuthUser | null {
@@ -26,18 +25,17 @@ export function FirebaseSyncProvider() {
   const profile = useLibraryStore((s) => s.profile);
   const likedSongs = useLibraryStore((s) => s.likedSongs);
   const playlists = useLibraryStore((s) => s.playlists);
+  const playCounts = useLibraryStore((s) => s.playCounts);
+  const artistStats = useLibraryStore((s) => s.artistStats);
   const hasHydrated = useLibraryStore((s) => s.hasHydrated);
 
   const setAuthUser = useLibraryStore((s) => s.setAuthUser);
   const setSyncStatus = useLibraryStore((s) => s.setSyncStatus);
   const applyCloudData = useLibraryStore((s) => s.applyCloudData);
 
-  const recentlyPlayed = usePlayerStore((s) => s.recentlyPlayed);
-
   const suppressNextPushRef = useRef(false);
   const initialPullDoneForUidRef = useRef<string | null>(null);
 
-  // 1. Listen to Firebase Authentication state
   useEffect(() => {
     const auth = getFirebaseAuth();
     if (!auth) return;
@@ -54,7 +52,6 @@ export function FirebaseSyncProvider() {
     return () => unsubscribe();
   }, [setAuthUser, setSyncStatus]);
 
-  // 2. Pull Firestore document users/{uid} upon login
   useEffect(() => {
     if (!authUser || !hasHydrated) return;
     if (initialPullDoneForUidRef.current === authUser.id) return;
@@ -72,14 +69,12 @@ export function FirebaseSyncProvider() {
           cloud &&
           (cloud.profile ||
             (cloud.likedSongs && cloud.likedSongs.length > 0) ||
-            (cloud.playlists && cloud.playlists.length > 0) ||
-            (cloud.recentlyPlayed && cloud.recentlyPlayed.length > 0))
+            (cloud.playlists && cloud.playlists.length > 0))
         ) {
           suppressNextPushRef.current = true;
           applyCloudData(cloud);
           setSyncStatus("synced", null, new Date().toISOString());
         } else {
-          // First login: seed Firestore users/{uid} with current local library
           const localPayload = useLibraryStore.getState().buildCloudPayload();
           await saveCloudLibrary(authUser.id, localPayload);
           if (!cancelled) {
@@ -101,7 +96,6 @@ export function FirebaseSyncProvider() {
     };
   }, [authUser, hasHydrated, applyCloudData, setSyncStatus]);
 
-  // 3. Debounced auto-push to Firestore users/{uid} whenever library changes
   useEffect(() => {
     if (!authUser || !hasHydrated) return;
     if (initialPullDoneForUidRef.current !== authUser.id) return;
@@ -132,7 +126,8 @@ export function FirebaseSyncProvider() {
     profile,
     likedSongs,
     playlists,
-    recentlyPlayed,
+    playCounts,
+    artistStats,
     setSyncStatus,
   ]);
 

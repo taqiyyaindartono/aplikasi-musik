@@ -6,15 +6,14 @@ import {
   AuthUser,
   CloudLibraryData,
   MainTab,
+  PlayCountEntry,
   Playlist,
-  PlayStatEntry,
   Track,
   UserProfile,
 } from "@/types/music";
-import { usePlayerStore } from "@/store/usePlayerStore";
 
 const ACCOUNT_STORAGE_KEY = "vocastream:account-data";
-export const CURRENT_SCHEMA_VERSION = 2;
+export const CURRENT_SCHEMA_VERSION = 3;
 export const LIKED_PLAYLIST_ID = "__liked__";
 
 export const AVATAR_COLORS = [
@@ -34,7 +33,7 @@ const LEGACY_COLOR_MAP: Record<string, string> = {
 };
 
 const DEFAULT_PROFILE: UserProfile = {
-  displayName: "Pendengar VocaStream",
+  displayName: "Pendengar TqMusic",
   avatarColor: AVATAR_COLORS[0],
 };
 
@@ -43,13 +42,19 @@ interface StoredAccountBlob {
   profile: UserProfile;
   likedSongs: Track[];
   playlists: Playlist[];
-  playStats: Record<string, PlayStatEntry>;
+  playCounts: Record<string, PlayCountEntry>;
+  artistStats: Record<string, number>;
 }
 
 function normalizeAvatarColor(raw?: string): string {
   if (!raw) return DEFAULT_PROFILE.avatarColor;
   if (AVATAR_COLORS.includes(raw)) return raw;
   return LEGACY_COLOR_MAP[raw] || DEFAULT_PROFILE.avatarColor;
+}
+
+function extractPrimaryArtist(artist: string): string {
+  const cleaned = (artist || "").split(/,|&|feat\.|ft\./i)[0].trim();
+  return cleaned || "Unknown Artist";
 }
 
 function migrateAccountBlob(raw: unknown): StoredAccountBlob {
@@ -59,12 +64,16 @@ function migrateAccountBlob(raw: unknown): StoredAccountBlob {
   >;
   const rawProfile = (obj.profile || {}) as Partial<UserProfile>;
 
+  let displayName =
+    typeof rawProfile.displayName === "string" && rawProfile.displayName.trim()
+      ? rawProfile.displayName.trim()
+      : DEFAULT_PROFILE.displayName;
+  if (displayName === "Pendengar VocaStream") {
+    displayName = DEFAULT_PROFILE.displayName;
+  }
+
   const profile: UserProfile = {
-    displayName:
-      typeof rawProfile.displayName === "string" &&
-      rawProfile.displayName.trim()
-        ? rawProfile.displayName.trim()
-        : DEFAULT_PROFILE.displayName,
+    displayName,
     avatarColor: normalizeAvatarColor(rawProfile.avatarColor),
   };
 
@@ -74,17 +83,45 @@ function migrateAccountBlob(raw: unknown): StoredAccountBlob {
   const playlists = Array.isArray(obj.playlists)
     ? (obj.playlists as Playlist[])
     : [];
-  const playStats =
-    obj.playStats && typeof obj.playStats === "object"
-      ? (obj.playStats as Record<string, PlayStatEntry>)
-      : {};
+
+  const playCounts: Record<string, PlayCountEntry> = {};
+  const artistStats: Record<string, number> = {};
+
+  const sourceCounts =
+    obj.playCounts && typeof obj.playCounts === "object"
+      ? (obj.playCounts as Record<string, { track?: Track; count?: number }>)
+      : obj.playStats && typeof obj.playStats === "object"
+        ? (obj.playStats as Record<string, { track?: Track; count?: number }>)
+        : {};
+
+  for (const [vid, entry] of Object.entries(sourceCounts)) {
+    if (entry?.track?.videoId && typeof entry.count === "number" && entry.count > 0) {
+      playCounts[vid] = { track: entry.track, count: entry.count };
+    }
+  }
+
+  if (obj.artistStats && typeof obj.artistStats === "object") {
+    for (const [artist, count] of Object.entries(
+      obj.artistStats as Record<string, number>
+    )) {
+      if (artist && typeof count === "number" && count > 0) {
+        artistStats[artist] = count;
+      }
+    }
+  } else {
+    for (const entry of Object.values(playCounts)) {
+      const primary = extractPrimaryArtist(entry.track.artist);
+      artistStats[primary] = (artistStats[primary] || 0) + entry.count;
+    }
+  }
 
   return {
     schemaVersion: CURRENT_SCHEMA_VERSION,
     profile,
     likedSongs,
     playlists,
-    playStats,
+    playCounts,
+    artistStats,
   };
 }
 
@@ -124,7 +161,8 @@ interface LibraryState {
   profile: UserProfile;
   likedSongs: Track[];
   playlists: Playlist[];
-  playStats: Record<string, PlayStatEntry>;
+  playCounts: Record<string, PlayCountEntry>;
+  artistStats: Record<string, number>;
   hasHydrated: boolean;
 
   addToPlaylistTrack: Track | null;
@@ -146,6 +184,7 @@ interface LibraryState {
   hydrate: () => void;
   updateProfile: (partial: Partial<UserProfile>) => void;
   recordPlayStat: (track: Track) => void;
+  resetPlayStats: () => void;
 
   toggleLike: (track: Track) => void;
   isLiked: (videoId: string) => boolean;
@@ -178,7 +217,8 @@ function persistState(state: LibraryState) {
     profile: state.profile,
     likedSongs: state.likedSongs,
     playlists: state.playlists,
-    playStats: state.playStats,
+    playCounts: state.playCounts,
+    artistStats: state.artistStats,
   });
 }
 
@@ -194,7 +234,8 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   profile: DEFAULT_PROFILE,
   likedSongs: [],
   playlists: [],
-  playStats: {},
+  playCounts: {},
+  artistStats: {},
   hasHydrated: false,
 
   addToPlaylistTrack: null,
@@ -231,16 +272,16 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
       profile: migrated.profile,
       likedSongs: migrated.likedSongs,
       playlists: migrated.playlists,
-      playStats:
-        Object.keys(migrated.playStats).length > 0
-          ? migrated.playStats
-          : get().playStats,
+      playCounts:
+        Object.keys(migrated.playCounts).length > 0
+          ? migrated.playCounts
+          : get().playCounts,
+      artistStats:
+        Object.keys(migrated.artistStats).length > 0
+          ? migrated.artistStats
+          : get().artistStats,
     });
     persistState(get());
-
-    if (Array.isArray(data.recentlyPlayed)) {
-      usePlayerStore.getState().setRecentlyPlayed(data.recentlyPlayed);
-    }
   },
 
   hydrate: () => {
@@ -251,7 +292,8 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
         profile: loaded.profile,
         likedSongs: loaded.likedSongs,
         playlists: loaded.playlists,
-        playStats: loaded.playStats,
+        playCounts: loaded.playCounts,
+        artistStats: loaded.artistStats,
         hasHydrated: true,
       });
     } else {
@@ -272,31 +314,40 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   },
 
   recordPlayStat: (track) => {
-    const current = get().playStats;
-    const prev = current[track.videoId];
-    const nextEntry: PlayStatEntry = {
-      track,
-      count: (prev?.count || 0) + 1,
-      lastPlayedAt: Date.now(),
-    };
-    const nextStats: Record<string, PlayStatEntry> = {
-      ...current,
-      [track.videoId]: nextEntry,
+    const currentCounts = get().playCounts;
+    const prev = currentCounts[track.videoId];
+    const nextCounts: Record<string, PlayCountEntry> = {
+      ...currentCounts,
+      [track.videoId]: {
+        track,
+        count: (prev?.count || 0) + 1,
+      },
     };
 
-    const keys = Object.keys(nextStats);
+    const keys = Object.keys(nextCounts);
+    let finalCounts = nextCounts;
     if (keys.length > 100) {
       const sorted = keys.sort(
-        (a, b) => nextStats[b].lastPlayedAt - nextStats[a].lastPlayedAt
+        (a, b) => nextCounts[b].count - nextCounts[a].count
       );
-      const trimmed: Record<string, PlayStatEntry> = {};
+      finalCounts = {};
       for (const k of sorted.slice(0, 100)) {
-        trimmed[k] = nextStats[k];
+        finalCounts[k] = nextCounts[k];
       }
-      set({ playStats: trimmed });
-    } else {
-      set({ playStats: nextStats });
     }
+
+    const primaryArtist = extractPrimaryArtist(track.artist);
+    const nextArtistStats = {
+      ...get().artistStats,
+      [primaryArtist]: (get().artistStats[primaryArtist] || 0) + 1,
+    };
+
+    set({ playCounts: finalCounts, artistStats: nextArtistStats });
+    persistState(get());
+  },
+
+  resetPlayStats: () => {
+    set({ playCounts: {}, artistStats: {} });
     persistState(get());
   },
 
@@ -400,8 +451,8 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
     profile: get().profile,
     likedSongs: get().likedSongs,
     playlists: get().playlists,
-    recentlyPlayed: usePlayerStore.getState().recentlyPlayed,
-    playStats: get().playStats,
+    playCounts: get().playCounts,
+    artistStats: get().artistStats,
   }),
 
   buildBackupPayload: () => ({
@@ -417,20 +468,16 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
         return { ok: false, message: "Format file backup tidak valid." };
       }
       const migrated = migrateAccountBlob(raw);
-      const rawObj = raw as Partial<AccountBackupPayload>;
-      const incomingRecent = Array.isArray(rawObj.recentlyPlayed)
-        ? rawObj.recentlyPlayed
-        : [];
 
       if (mode === "replace") {
         set({
           profile: migrated.profile,
           likedSongs: migrated.likedSongs,
           playlists: migrated.playlists,
-          playStats: migrated.playStats,
+          playCounts: migrated.playCounts,
+          artistStats: migrated.artistStats,
         });
         persistState(get());
-        usePlayerStore.getState().setRecentlyPlayed(incomingRecent);
         return {
           ok: true,
           message: `Backup dipulihkan (${migrated.playlists.length} playlist, ${migrated.likedSongs.length} lagu disukai).`,
@@ -468,24 +515,19 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
         }
       }
 
-      const mergedStats: Record<string, PlayStatEntry> = { ...state.playStats };
-      for (const [vid, stat] of Object.entries(migrated.playStats)) {
-        const prev = mergedStats[vid];
-        if (!prev) {
-          mergedStats[vid] = stat;
-        } else {
-          mergedStats[vid] = {
-            track: stat.track,
-            count: prev.count + stat.count,
-            lastPlayedAt: Math.max(prev.lastPlayedAt, stat.lastPlayedAt),
-          };
-        }
+      const mergedCounts: Record<string, PlayCountEntry> = {
+        ...state.playCounts,
+      };
+      for (const [vid, stat] of Object.entries(migrated.playCounts)) {
+        const prev = mergedCounts[vid];
+        mergedCounts[vid] = prev
+          ? { track: stat.track, count: prev.count + stat.count }
+          : stat;
       }
 
-      const playerState = usePlayerStore.getState();
-      const recentMap = new Map<string, Track>();
-      for (const t of [...playerState.recentlyPlayed, ...incomingRecent]) {
-        if (t?.videoId && !recentMap.has(t.videoId)) recentMap.set(t.videoId, t);
+      const mergedArtists: Record<string, number> = { ...state.artistStats };
+      for (const [artist, count] of Object.entries(migrated.artistStats)) {
+        mergedArtists[artist] = (mergedArtists[artist] || 0) + count;
       }
 
       const nextProfile =
@@ -497,10 +539,10 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
         profile: nextProfile,
         likedSongs: Array.from(likedMap.values()),
         playlists: mergedPlaylists,
-        playStats: mergedStats,
+        playCounts: mergedCounts,
+        artistStats: mergedArtists,
       });
       persistState(get());
-      playerState.setRecentlyPlayed(Array.from(recentMap.values()));
 
       return {
         ok: true,

@@ -1,13 +1,13 @@
 {
-  "name": "VocaStream",
-  "short_name": "VocaStream",
-  "description": "Pemutar musik pribadi bebas iklan dengan lirik tersinkronisasi dan Mode Karaoke AI.",
+  "name": "TqMusic",
+  "short_name": "TqMusic",
+  "description": "Pemutar musik pribadi bebas iklan dengan lirik tersinkronisasi dan rekomendasi personal.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#09090C",
-  "theme_color": "#09090C",
+  "background_color": "#030303",
+  "theme_color": "#030303",
   "categories": ["music", "entertainment"],
   "icons": [
     {

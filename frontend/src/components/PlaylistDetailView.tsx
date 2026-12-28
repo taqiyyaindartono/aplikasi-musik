@@ -41,7 +41,7 @@ export function PlaylistDetailView() {
   const title = isLikedView ? "Lagu Disukai" : playlist!.name;
   const description = isLikedView
     ? "Semua lagu yang kamu tandai dengan ikon hati."
-    : playlist!.description || "Playlist pribadi VocaStream";
+    : playlist!.description || "Playlist pribadi TqMusic";
   const tracks = isLikedView ? likedSongs : playlist!.tracks;
 
   const handleDeletePlaylist = () => {

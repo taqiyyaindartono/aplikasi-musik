@@ -77,10 +77,12 @@ export async function fetchCloudLibrary(
 
   const data = snap.data();
   return {
+    schemaVersion: data.schemaVersion,
     profile: data.profile,
     likedSongs: data.likedSongs,
     playlists: data.playlists,
-    recentlyPlayed: data.recentlyPlayed,
+    playCounts: data.playCounts,
+    artistStats: data.artistStats,
   };
 }
 
@@ -94,10 +96,12 @@ export async function saveCloudLibrary(
   await setDoc(
     doc(db, "users", uid),
     {
+      schemaVersion: libraryData.schemaVersion ?? 3,
       profile: libraryData.profile,
       likedSongs: libraryData.likedSongs,
       playlists: libraryData.playlists,
-      recentlyPlayed: libraryData.recentlyPlayed,
+      playCounts: libraryData.playCounts ?? {},
+      artistStats: libraryData.artistStats ?? {},
       updatedAt: serverTimestamp(),
     },
     { merge: true }

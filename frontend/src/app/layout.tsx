@@ -39,15 +39,15 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "VocaStream — Personal Music & Synced Lyrics",
+  title: "TqMusic — Personal Music & Synced Lyrics",
   description:
     "Pemutar musik pribadi bebas iklan dengan lirik tersinkronisasi, rekomendasi otomatis, dan sinkronisasi cloud.",
-  applicationName: "VocaStream",
+  applicationName: "TqMusic",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "VocaStream",
+    title: "TqMusic",
   },
   icons: {
     icon: [

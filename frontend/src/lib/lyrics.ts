@@ -5,7 +5,7 @@ const LRC_TIMESTAMP_GLOBAL = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g;
 const LYRICS_STORAGE_KEY = "vocastream:lyrics-cache";
 const MAX_CACHED_LYRICS = 50;
 const LRCLIB_HEADERS = {
-  "Lrclib-App-Id": "VocaStream/2.0 (https://aplikasi-musik-liard.vercel.app)",
+  "Lrclib-App-Id": "TqMusic/2.0 (https://aplikasi-musik-liard.vercel.app)",
 };
 
 const memoryCache = new Map<string, LyricsResult>();

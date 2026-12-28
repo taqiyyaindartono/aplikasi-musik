@@ -7,6 +7,7 @@ import {
   registerSeekHandler,
   usePlayerStore,
 } from "@/store/usePlayerStore";
+import { useLibraryStore } from "@/store/useLibraryStore";
 
 const SILENT_AUDIO_DATA_URI =
   "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
@@ -84,11 +85,12 @@ export function AudioEngine() {
   const skipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const currentTrack = usePlayerStore((s) => s.currentTrack);
-  const recentlyPlayed = usePlayerStore((s) => s.recentlyPlayed);
   const hasHydrated = usePlayerStore((s) => s.hasHydrated);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const volume = usePlayerStore((s) => s.volume);
   const isMuted = usePlayerStore((s) => s.isMuted);
+  const playCounts = useLibraryStore((s) => s.playCounts);
+  const likedSongs = useLibraryStore((s) => s.likedSongs);
 
   const hydrate = usePlayerStore((s) => s.hydrate);
   const setCurrentTime = usePlayerStore((s) => s.setCurrentTime);
@@ -132,7 +134,7 @@ export function AudioEngine() {
     navigator.mediaSession.metadata = new MediaMetadata({
       title: track.title,
       artist: track.artist,
-      album: "VocaStream",
+      album: "TqMusic",
       artwork: artworkList,
     });
 
@@ -447,7 +449,13 @@ export function AudioEngine() {
 
   useEffect(() => {
     if (!hasHydrated) return;
-    const seedVideoId = currentTrack?.videoId || recentlyPlayed[0]?.videoId;
+    const topPlayed = Object.values(playCounts).sort(
+      (a, b) => b.count - a.count
+    )[0]?.track;
+    const seedVideoId =
+      currentTrack?.videoId ||
+      topPlayed?.videoId ||
+      likedSongs[0]?.videoId;
     if (!seedVideoId || lastRecSeedRef.current === seedVideoId) return;
 
     lastRecSeedRef.current = seedVideoId;
@@ -471,7 +479,8 @@ export function AudioEngine() {
   }, [
     hasHydrated,
     currentTrack?.videoId,
-    recentlyPlayed,
+    playCounts,
+    likedSongs,
     setIsLoadingRecommendations,
     setRecommendations,
   ]);

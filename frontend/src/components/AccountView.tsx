@@ -1,13 +1,8 @@
 "use client";
 
-import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
-  createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  signOut,
-} from "firebase/auth";
-import {
+  BarChart3,
   Check,
   CheckCircle2,
   Cloud,
@@ -15,13 +10,13 @@ import {
   Download,
   HardDrive,
   Heart,
-  History,
   ListMusic,
   Loader2,
   LogIn,
   LogOut,
   Mail,
   RefreshCw,
+  RotateCcw,
   Save,
   Smartphone,
   Upload,
@@ -29,13 +24,18 @@ import {
   XCircle,
 } from "lucide-react";
 import {
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+} from "firebase/auth";
+import {
   getFirebaseAuth,
   getGoogleProvider,
   isFirebaseConfigured,
   saveCloudLibrary,
 } from "@/lib/firebase";
 import { AVATAR_COLORS, useLibraryStore } from "@/store/useLibraryStore";
-import { usePlayerStore } from "@/store/usePlayerStore";
 import { getInitials } from "@/components/AppNavigation";
 
 function mapFirebaseError(err: unknown): string {
@@ -70,14 +70,20 @@ export function AccountView() {
   const profile = useLibraryStore((s) => s.profile);
   const likedSongs = useLibraryStore((s) => s.likedSongs);
   const playlists = useLibraryStore((s) => s.playlists);
+  const playCounts = useLibraryStore((s) => s.playCounts);
 
   const updateProfile = useLibraryStore((s) => s.updateProfile);
+  const resetPlayStats = useLibraryStore((s) => s.resetPlayStats);
   const setSyncStatus = useLibraryStore((s) => s.setSyncStatus);
   const buildCloudPayload = useLibraryStore((s) => s.buildCloudPayload);
   const buildBackupPayload = useLibraryStore((s) => s.buildBackupPayload);
   const importBackupPayload = useLibraryStore((s) => s.importBackupPayload);
 
-  const recentlyPlayed = usePlayerStore((s) => s.recentlyPlayed);
+  const totalPlays = useMemo(
+    () =>
+      Object.values(playCounts).reduce((sum, item) => sum + item.count, 0),
+    [playCounts]
+  );
 
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
@@ -90,6 +96,7 @@ export function AccountView() {
 
   const [nameInput, setNameInput] = useState(profile.displayName);
   const [profileSaved, setProfileSaved] = useState(false);
+  const [statsResetNotice, setStatsResetNotice] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [backupNotice, setBackupNotice] = useState<{
@@ -173,6 +180,12 @@ export function AccountView() {
     setTimeout(() => setProfileSaved(false), 1800);
   };
 
+  const handleResetPlayStats = () => {
+    resetPlayStats();
+    setStatsResetNotice(true);
+    setTimeout(() => setStatsResetNotice(false), 2000);
+  };
+
   const handleExportBackup = () => {
     const payload = buildBackupPayload();
     const json = JSON.stringify(payload, null, 2);
@@ -180,14 +193,14 @@ export function AccountView() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "vocastream-backup.json";
+    a.download = "tqmusic-backup.json";
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
     setBackupNotice({
       ok: true,
-      message: "File vocastream-backup.json berhasil diunduh.",
+      message: "File tqmusic-backup.json berhasil diunduh.",
     });
   };
 
@@ -216,7 +229,8 @@ export function AccountView() {
           Akun &amp; Sinkronisasi
         </h1>
         <p className="mt-1 text-xs sm:text-sm text-[#AAAAAA]">
-          Kelola profil, sinkronisasi cloud, backup lokal, dan aplikasi Android.
+          Kelola profil TqMusic, sinkronisasi cloud, statistik putar, dan backup
+          koleksi.
         </p>
       </div>
 
@@ -236,11 +250,11 @@ export function AccountView() {
           <p className="text-xs text-[#AAAAAA]">Playlist</p>
         </div>
         <div className="rounded-xl border border-[#212121] bg-[#121212] p-4">
-          <History className="h-4 w-4 text-[#10B981]" />
+          <BarChart3 className="h-4 w-4 text-[#10B981]" />
           <p className="mt-2 font-display text-2xl font-bold text-white">
-            {recentlyPlayed.length}
+            {totalPlays}
           </p>
-          <p className="text-xs text-[#AAAAAA]">Riwayat Putar</p>
+          <p className="text-xs text-[#AAAAAA]">Total Putar</p>
         </div>
       </div>
 
@@ -347,7 +361,7 @@ export function AccountView() {
                   Masuk / Daftar Akun Cloud
                 </h2>
                 <p className="text-xs text-[#AAAAAA]">
-                  Sinkronkan koleksi musikmu otomatis dengan Firebase
+                  Sinkronkan koleksi TqMusic otomatis dengan Firebase
                 </p>
               </div>
             </div>
@@ -553,11 +567,40 @@ export function AccountView() {
       <section className="rounded-xl border border-[#212121] bg-[#121212] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3.5">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#212121] text-[#10B981]">
+            <BarChart3 className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="font-display text-base font-bold text-white">
+              Statistik Putar &amp; Rekomendasi
+            </h2>
+            <p className="mt-0.5 text-xs text-[#AAAAAA] leading-relaxed">
+              Reset penghitung Sering Diputar dan preferensi artis tanpa
+              menghapus playlist atau lagu disukai.
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleResetPlayStats}
+          disabled={totalPlays === 0}
+          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-red-500/30 bg-[#030303] px-4 py-2.5 text-xs font-semibold text-red-400 hover:bg-[#212121] disabled:opacity-40 transition-colors cursor-pointer"
+        >
+          <RotateCcw className="h-4 w-4" />
+          <span>
+            {statsResetNotice ? "Statistik Direset" : "Reset Statistik Putar"}
+          </span>
+        </button>
+      </section>
+
+      <section className="rounded-xl border border-[#212121] bg-[#121212] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3.5">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#212121] text-[#10B981]">
             <Smartphone className="h-5 w-5" />
           </div>
           <div>
             <h2 className="font-display text-base font-bold text-white">
-              Aplikasi Android Native (VocaStream)
+              Aplikasi Android Native (TqMusic)
             </h2>
             <p className="mt-0.5 text-xs text-[#AAAAAA] leading-relaxed">
               Pemutaran latar belakang asli Android, kontrol layar kunci penuh,

@@ -24,7 +24,7 @@ const NAV_ITEMS: { id: MainTab; label: string; icon: typeof Home }[] = [
 
 export function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "VS";
+  if (parts.length === 0) return "TQ";
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return (parts[0][0] + parts[1][0]).toUpperCase();
 }
@@ -54,7 +54,7 @@ export function AppNavigation() {
               <AudioLines className="h-5 w-5 stroke-[2.4]" />
             </div>
             <span className="font-display text-xl font-bold tracking-tight text-white">
-              VocaStream
+              TqMusic
             </span>
           </button>
         </div>

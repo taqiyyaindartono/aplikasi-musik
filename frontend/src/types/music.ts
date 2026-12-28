@@ -41,10 +41,9 @@ export interface Playlist {
   updatedAt: number;
 }
 
-export interface PlayStatEntry {
+export interface PlayCountEntry {
   track: Track;
   count: number;
-  lastPlayedAt: number;
 }
 
 export interface CloudLibraryData {
@@ -52,8 +51,8 @@ export interface CloudLibraryData {
   profile: UserProfile;
   likedSongs: Track[];
   playlists: Playlist[];
-  recentlyPlayed: Track[];
-  playStats?: Record<string, PlayStatEntry>;
+  playCounts?: Record<string, PlayCountEntry>;
+  artistStats?: Record<string, number>;
 }
 
 export interface AccountBackupPayload extends CloudLibraryData {

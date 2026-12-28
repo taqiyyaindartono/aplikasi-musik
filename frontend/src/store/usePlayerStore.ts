@@ -4,31 +4,8 @@ import { create } from "zustand";
 import { Track } from "@/types/music";
 import { useLibraryStore } from "@/store/useLibraryStore";
 
-const RECENT_STORAGE_KEY = "vocastream:recently-played";
 const VOLUME_STORAGE_KEY = "vocastream:volume";
 const AUTOPLAY_STORAGE_KEY = "vocastream:autoplay";
-const MAX_RECENT_ITEMS = 20;
-
-function saveRecentToStorage(tracks: Track[]) {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(tracks));
-  } catch {
-    // ignore quota errors
-  }
-}
-
-function loadRecentFromStorage(): Track[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = localStorage.getItem(RECENT_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
 
 function loadVolumeFromStorage(): number {
   if (typeof window === "undefined") return 0.85;
@@ -72,7 +49,6 @@ interface PlayerState {
   currentTrack: Track | null;
   queue: Track[];
   currentIndex: number;
-  recentlyPlayed: Track[];
   recommendations: Track[];
   isLoadingRecommendations: boolean;
   autoPlay: boolean;
@@ -90,7 +66,6 @@ interface PlayerState {
   isQueueOpen: boolean;
   hasHydrated: boolean;
 
-  // Actions
   hydrate: () => void;
   playTrack: (track: Track, newQueue?: Track[]) => void;
   playShuffled: (tracks: Track[]) => void;
@@ -98,8 +73,6 @@ interface PlayerState {
   addToQueue: (track: Track) => void;
   removeFromQueue: (index: number) => void;
   clearQueue: () => void;
-  clearRecentlyPlayed: () => void;
-  setRecentlyPlayed: (tracks: Track[]) => void;
 
   setRecommendations: (tracks: Track[]) => void;
   setIsLoadingRecommendations: (loading: boolean) => void;
@@ -130,7 +103,6 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   currentTrack: null,
   queue: [],
   currentIndex: -1,
-  recentlyPlayed: [],
   recommendations: [],
   isLoadingRecommendations: false,
   autoPlay: true,
@@ -151,7 +123,6 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   hydrate: () => {
     if (get().hasHydrated) return;
     set({
-      recentlyPlayed: loadRecentFromStorage(),
       volume: loadVolumeFromStorage(),
       autoPlay: loadAutoPlayFromStorage(),
       hasHydrated: true,
@@ -182,17 +153,10 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       }
     }
 
-    const updatedRecent = [
-      track,
-      ...state.recentlyPlayed.filter((t) => t.videoId !== track.videoId),
-    ].slice(0, MAX_RECENT_ITEMS);
-    saveRecentToStorage(updatedRecent);
-
     set({
       currentTrack: track,
       queue: updatedQueue,
       currentIndex: targetIndex,
-      recentlyPlayed: updatedRecent,
       isPlaying: true,
       isLoadingAudio: true,
       audioError: null,
@@ -217,16 +181,10 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const { queue } = get();
     if (index < 0 || index >= queue.length) return;
     const track = queue[index];
-    const updatedRecent = [
-      track,
-      ...get().recentlyPlayed.filter((t) => t.videoId !== track.videoId),
-    ].slice(0, MAX_RECENT_ITEMS);
-    saveRecentToStorage(updatedRecent);
 
     set({
       currentTrack: track,
       currentIndex: index,
-      recentlyPlayed: updatedRecent,
       isPlaying: true,
       isLoadingAudio: true,
       audioError: null,
@@ -290,17 +248,6 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     }
   },
 
-  clearRecentlyPlayed: () => {
-    saveRecentToStorage([]);
-    set({ recentlyPlayed: [] });
-  },
-
-  setRecentlyPlayed: (tracks) => {
-    const trimmed = tracks.slice(0, MAX_RECENT_ITEMS);
-    saveRecentToStorage(trimmed);
-    set({ recentlyPlayed: trimmed });
-  },
-
   setRecommendations: (recommendations) => set({ recommendations }),
   setIsLoadingRecommendations: (isLoadingRecommendations) =>
     set({ isLoadingRecommendations }),
@@ -332,46 +279,30 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   },
 
   playNext: () => {
-    const {
-      queue,
-      currentIndex,
-      autoPlay,
-      recommendations,
-      currentTrack,
-      recentlyPlayed,
-    } = get();
+    const { queue, currentIndex, autoPlay, recommendations, currentTrack } =
+      get();
 
-    // 1. Play next track in manual queue if available
     if (queue.length > 0 && currentIndex + 1 < queue.length) {
       get().playFromQueue(currentIndex + 1);
       return;
     }
 
-    // 2. Auto-Play from recommendations when manual queue ends
     if (autoPlay && recommendations.length > 0) {
-      const recentIds = new Set(
-        recentlyPlayed.slice(0, 5).map((t) => t.videoId)
-      );
-      if (currentTrack) recentIds.add(currentTrack.videoId);
+      const queueIds = new Set(queue.slice(-5).map((t) => t.videoId));
+      if (currentTrack) queueIds.add(currentTrack.videoId);
 
       const candidate =
-        recommendations.find((t) => !recentIds.has(t.videoId)) ||
+        recommendations.find((t) => !queueIds.has(t.videoId)) ||
         recommendations.find((t) => t.videoId !== currentTrack?.videoId);
 
       if (candidate) {
         const nextQueue = [...queue, candidate];
         const nextIndex = nextQueue.length - 1;
-        const updatedRecent = [
-          candidate,
-          ...recentlyPlayed.filter((t) => t.videoId !== candidate.videoId),
-        ].slice(0, MAX_RECENT_ITEMS);
-        saveRecentToStorage(updatedRecent);
 
         set({
           currentTrack: candidate,
           queue: nextQueue,
           currentIndex: nextIndex,
-          recentlyPlayed: updatedRecent,
           isPlaying: true,
           isLoadingAudio: true,
           audioError: null,

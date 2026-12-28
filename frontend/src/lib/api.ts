@@ -7,6 +7,27 @@ export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "").replace(
 
 const recommendationsSessionCache = new Map<string, Track[]>();
 
+export async function fetchSearchSuggestions(
+  query: string,
+  signal?: AbortSignal
+): Promise<string[]> {
+  const trimmed = query.trim();
+  if (trimmed.length < 2) return [];
+
+  try {
+    const res = await fetch(
+      `${API_URL}/api/py/suggestions?q=${encodeURIComponent(trimmed)}`,
+      { signal }
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data?.suggestions) ? data.suggestions : [];
+  } catch (err) {
+    if ((err as Error)?.name === "AbortError") throw err;
+    return [];
+  }
+}
+
 export async function searchTracks(
   query: string,
   signal?: AbortSignal
