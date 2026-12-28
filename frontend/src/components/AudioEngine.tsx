@@ -85,6 +85,7 @@ export function AudioEngine() {
   const skipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const currentTrack = usePlayerStore((s) => s.currentTrack);
+  const mixSeedId = usePlayerStore((s) => s.mixSeedId);
   const recommendations = usePlayerStore((s) => s.recommendations);
   const hasHydrated = usePlayerStore((s) => s.hasHydrated);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
@@ -100,6 +101,7 @@ export function AudioEngine() {
   const setIsLoadingAudio = usePlayerStore((s) => s.setIsLoadingAudio);
   const setAudioError = usePlayerStore((s) => s.setAudioError);
   const setRecommendations = usePlayerStore((s) => s.setRecommendations);
+  const appendRecommendations = usePlayerStore((s) => s.appendRecommendations);
   const setIsLoadingRecommendations = usePlayerStore(
     (s) => s.setIsLoadingRecommendations
   );
@@ -163,6 +165,22 @@ export function AudioEngine() {
         seekTo(details.seekTime);
       }
     });
+
+    if (
+      "setPositionState" in navigator.mediaSession &&
+      Number.isFinite(state.duration) &&
+      state.duration > 0
+    ) {
+      try {
+        navigator.mediaSession.setPositionState({
+          duration: state.duration,
+          playbackRate: 1.0,
+          position: Math.min(Math.max(0, state.currentTime), state.duration),
+        });
+      } catch {
+        // ignore transient position state errors
+      }
+    }
   }, [playNext, playPrev, seekTo, setIsPlaying]);
 
   const handlePlaybackError = useCallback(async () => {
@@ -453,25 +471,38 @@ export function AudioEngine() {
     const topPlayed = Object.values(playCounts).sort(
       (a, b) => b.count - a.count
     )[0]?.track;
-    const seedVideoId =
-      currentTrack?.videoId ||
-      topPlayed?.videoId ||
-      likedSongs[0]?.videoId;
-    if (!seedVideoId) return;
-    if (lastRecSeedRef.current === seedVideoId && recommendations.length >= 3) {
-      return;
-    }
 
+    const isFreshMix =
+      Boolean(mixSeedId) && lastRecSeedRef.current !== mixSeedId;
+    const isRunningLow =
+      Boolean(currentTrack?.videoId) &&
+      recommendations.length > 0 &&
+      recommendations.length < 4 &&
+      lastRecSeedRef.current !== currentTrack?.videoId;
+
+    const seedVideoId = isFreshMix
+      ? mixSeedId
+      : isRunningLow
+        ? currentTrack?.videoId
+        : !lastRecSeedRef.current
+          ? currentTrack?.videoId || topPlayed?.videoId || likedSongs[0]?.videoId
+          : null;
+
+    if (!seedVideoId) return;
     lastRecSeedRef.current = seedVideoId;
+
     const controller = new AbortController();
     setIsLoadingRecommendations(true);
 
     fetchRecommendations(seedVideoId, controller.signal)
       .then((tracks) => {
-        if (!controller.signal.aborted) {
+        if (controller.signal.aborted) return;
+        if (isRunningLow && !isFreshMix) {
+          appendRecommendations(tracks);
+        } else {
           setRecommendations(tracks);
-          setIsLoadingRecommendations(false);
         }
+        setIsLoadingRecommendations(false);
       })
       .catch(() => {
         if (!controller.signal.aborted) {
@@ -482,10 +513,12 @@ export function AudioEngine() {
     return () => controller.abort();
   }, [
     hasHydrated,
+    mixSeedId,
     currentTrack?.videoId,
     recommendations.length,
     playCounts,
     likedSongs,
+    appendRecommendations,
     setIsLoadingRecommendations,
     setRecommendations,
   ]);

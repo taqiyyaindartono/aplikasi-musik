@@ -62,8 +62,10 @@ export function MiniPlayer() {
 
   return (
     <div
-      className={`fixed left-2 right-2 md:left-0 md:right-0 md:bottom-0 z-[55] rounded-xl md:rounded-none border border-[#212121] md:border-x-0 md:border-b-0 bg-[#181818] md:bg-[#212121] ${
-        isNowPlayingOpen ? "bottom-2" : "bottom-[68px]"
+      className={`fixed z-[55] border-[#212121] md:left-0 md:right-0 md:bottom-0 md:rounded-none md:border-t md:border-x-0 md:border-b-0 md:bg-[#212121] ${
+        isNowPlayingOpen
+          ? "bottom-0 left-0 right-0 rounded-none border-t bg-[#181818]"
+          : "bottom-[68px] left-2 right-2 rounded-xl border bg-[#181818]"
       }`}
     >
       <SeekBarControl variant="edge" />
@@ -75,7 +77,9 @@ export function MiniPlayer() {
             type="button"
             onClick={playPrev}
             aria-label="Lagu sebelumnya"
-            className="hidden sm:flex h-9 w-9 items-center justify-center rounded-full text-white hover:bg-white/10 transition-colors cursor-pointer"
+            className={`${
+              isNowPlayingOpen ? "flex" : "hidden sm:flex"
+            } h-9 w-9 items-center justify-center rounded-full text-white hover:bg-white/10 transition-colors cursor-pointer`}
           >
             <SkipBack className="h-5 w-5 fill-current" />
           </button>

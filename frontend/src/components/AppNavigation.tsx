@@ -15,6 +15,7 @@ import {
   useLibraryStore,
 } from "@/store/useLibraryStore";
 import { usePlayerStore } from "@/store/usePlayerStore";
+import { navigateBackSafe } from "@/components/HistoryBackController";
 
 const NAV_ITEMS: { id: MainTab; label: string; icon: typeof Home }[] = [
   { id: "home", label: "Beranda", icon: Home },
@@ -42,14 +43,19 @@ export function AppNavigation() {
   const openPlaylistDetail = useLibraryStore((s) => s.openPlaylistDetail);
   const openCreatePlaylist = useLibraryStore((s) => s.openCreatePlaylist);
   const closeNowPlaying = usePlayerStore((s) => s.closeNowPlaying);
+  const isNowPlayingOpen = usePlayerStore((s) => s.isNowPlayingOpen);
 
   const handleSelectTab = (tab: MainTab) => {
-    closeNowPlaying();
+    if (isNowPlayingOpen) {
+      navigateBackSafe(closeNowPlaying);
+    }
     setActiveTab(tab);
   };
 
   const handleSelectPlaylist = (id: string) => {
-    closeNowPlaying();
+    if (isNowPlayingOpen) {
+      navigateBackSafe(closeNowPlaying);
+    }
     openPlaylistDetail(id);
   };
 

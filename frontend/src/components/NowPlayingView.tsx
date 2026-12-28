@@ -262,7 +262,7 @@ export function NowPlayingView() {
   );
 
   return (
-    <div className="fixed inset-0 bottom-[68px] md:left-64 md:bottom-[70px] z-50 flex flex-col bg-[#030303] text-white overflow-hidden">
+    <div className="fixed inset-0 bottom-[60px] md:left-64 md:bottom-[70px] z-50 flex flex-col bg-[#030303] text-white overflow-hidden">
       {/* Mobile Top Bar */}
       <header className="lg:hidden flex items-center justify-between px-4 py-3 border-b border-[#212121]">
         <button

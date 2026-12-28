@@ -14,21 +14,23 @@ import { usePlayerStore } from "@/store/usePlayerStore";
 import { LyricLine, LyricsResult } from "@/types/music";
 
 interface LyricLineRowProps {
+  index: number;
   line: LyricLine;
   isActive: boolean;
   onSelect: (time: number) => void;
-  setRef: (el: HTMLButtonElement | null) => void;
+  registerRef: (index: number, el: HTMLButtonElement | null) => void;
 }
 
 const LyricLineRow = memo(function LyricLineRow({
+  index,
   line,
   isActive,
   onSelect,
-  setRef,
+  registerRef,
 }: LyricLineRowProps) {
   return (
     <button
-      ref={setRef}
+      ref={(el) => registerRef(index, el)}
       type="button"
       onClick={() => onSelect(line.time)}
       className={`block w-full text-left font-display text-xl sm:text-2xl font-semibold leading-relaxed py-2 transition-colors duration-200 cursor-pointer focus:outline-none ${
@@ -156,6 +158,13 @@ export function LyricsView({ isExpanded, onToggleExpand }: LyricsViewProps) {
     [seekTo]
   );
 
+  const registerLineRef = useCallback(
+    (index: number, el: HTMLButtonElement | null) => {
+      lineRefs.current[index] = el;
+    },
+    []
+  );
+
   return (
     <div className="flex h-full flex-col bg-[#121212] rounded-xl border border-[#212121] overflow-hidden">
       <div className="flex items-center justify-between px-4 py-3 border-b border-[#212121]">
@@ -224,12 +233,11 @@ export function LyricsView({ isExpanded, onToggleExpand }: LyricsViewProps) {
           {lyrics.synced.map((line, idx) => (
             <LyricLineRow
               key={`${line.time}-${idx}`}
+              index={idx}
               line={line}
               isActive={idx === activeIndex}
               onSelect={handleSelectLine}
-              setRef={(el) => {
-                lineRefs.current[idx] = el;
-              }}
+              registerRef={registerLineRef}
             />
           ))}
         </div>

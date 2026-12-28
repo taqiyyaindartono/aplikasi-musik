@@ -51,6 +51,7 @@ interface PlayerState {
   currentTrack: Track | null;
   queue: Track[];
   queueSource: string;
+  mixSeedId: string | null;
   currentIndex: number;
   recommendations: Track[];
   isLoadingRecommendations: boolean;
@@ -82,6 +83,7 @@ interface PlayerState {
   cycleRepeatMode: () => void;
 
   setRecommendations: (tracks: Track[]) => void;
+  appendRecommendations: (tracks: Track[]) => void;
   setIsLoadingRecommendations: (loading: boolean) => void;
   toggleAutoPlay: () => void;
 
@@ -110,6 +112,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   currentTrack: null,
   queue: [],
   queueSource: "",
+  mixSeedId: null,
   currentIndex: -1,
   recommendations: [],
   isLoadingRecommendations: false,
@@ -161,7 +164,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       currentTrack: track,
       queue: updatedQueue,
       queueSource: nextSource,
+      mixSeedId: track.videoId,
       currentIndex: targetIndex,
+      recommendations: [],
       isPlaying: true,
       isLoadingAudio: true,
       audioError: null,
@@ -310,6 +315,16 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   },
 
   setRecommendations: (recommendations) => set({ recommendations }),
+  appendRecommendations: (incoming) =>
+    set((state) => {
+      const existingIds = new Set([
+        ...state.queue.map((t) => t.videoId),
+        ...state.recommendations.map((t) => t.videoId),
+      ]);
+      const fresh = incoming.filter((t) => !existingIds.has(t.videoId));
+      if (fresh.length === 0) return state;
+      return { recommendations: [...state.recommendations, ...fresh] };
+    }),
   setIsLoadingRecommendations: (isLoadingRecommendations) =>
     set({ isLoadingRecommendations }),
 
