@@ -85,6 +85,7 @@ export function AudioEngine() {
   const skipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const currentTrack = usePlayerStore((s) => s.currentTrack);
+  const recommendations = usePlayerStore((s) => s.recommendations);
   const hasHydrated = usePlayerStore((s) => s.hasHydrated);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const volume = usePlayerStore((s) => s.volume);
@@ -456,7 +457,10 @@ export function AudioEngine() {
       currentTrack?.videoId ||
       topPlayed?.videoId ||
       likedSongs[0]?.videoId;
-    if (!seedVideoId || lastRecSeedRef.current === seedVideoId) return;
+    if (!seedVideoId) return;
+    if (lastRecSeedRef.current === seedVideoId && recommendations.length >= 3) {
+      return;
+    }
 
     lastRecSeedRef.current = seedVideoId;
     const controller = new AbortController();
@@ -479,6 +483,7 @@ export function AudioEngine() {
   }, [
     hasHydrated,
     currentTrack?.videoId,
+    recommendations.length,
     playCounts,
     likedSongs,
     setIsLoadingRecommendations,

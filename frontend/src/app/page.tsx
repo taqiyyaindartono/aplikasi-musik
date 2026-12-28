@@ -106,6 +106,7 @@ export default function HomePage() {
   const playerHydrated = usePlayerStore((s) => s.hasHydrated);
   const currentTrack = usePlayerStore((s) => s.currentTrack);
   const playTrack = usePlayerStore((s) => s.playTrack);
+  const openNowPlaying = usePlayerStore((s) => s.openNowPlaying);
 
   const [query, setQuery] = useState("");
   const [lastSearched, setLastSearched] = useState("");
@@ -556,13 +557,11 @@ export default function HomePage() {
                         key={track.videoId}
                         role="button"
                         tabIndex={0}
-                        onClick={() =>
-                          playTrack(track, frequentlyPlayedTracks)
-                        }
+                        onClick={() => playTrack(track)}
                         onKeyDown={(e) => {
                           if (e.key === "Enter" || e.key === " ") {
                             e.preventDefault();
-                            playTrack(track, frequentlyPlayedTracks);
+                            playTrack(track);
                           }
                         }}
                         className={`group flex flex-col rounded-xl border p-3 text-left transition-colors cursor-pointer ${
@@ -668,7 +667,6 @@ export default function HomePage() {
                         key={track.videoId}
                         track={track}
                         index={idx}
-                        contextQueue={quickPicks}
                       />
                     ))}
                   </div>
@@ -703,7 +701,6 @@ export default function HomePage() {
                           key={track.videoId}
                           track={track}
                           index={idx}
-                          contextQueue={becauseLikedTracks}
                         />
                       ))}
                     </div>
@@ -972,7 +969,10 @@ export default function HomePage() {
                           <div className="flex items-center gap-2.5 shrink-0">
                             <button
                               type="button"
-                              onClick={() => playTrack(top, results)}
+                              onClick={() => {
+                                playTrack(top);
+                                openNowPlaying();
+                              }}
                               className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs sm:text-sm font-bold text-[#030303] hover:bg-zinc-200 transition-colors cursor-pointer"
                             >
                               <Play className="h-4 w-4 fill-current translate-x-0.5" />
@@ -1012,7 +1012,6 @@ export default function HomePage() {
                             key={track.videoId}
                             track={track}
                             index={idx + 1}
-                            contextQueue={results}
                           />
                         ))}
                       </div>

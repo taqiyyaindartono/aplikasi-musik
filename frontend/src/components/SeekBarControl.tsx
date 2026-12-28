@@ -5,7 +5,7 @@ import { formatTime } from "@/lib/format";
 import { usePlayerStore } from "@/store/usePlayerStore";
 
 interface SeekBarControlProps {
-  variant?: "full" | "compact" | "line";
+  variant?: "full" | "compact" | "line" | "edge" | "time";
 }
 
 export function SeekBarControl({ variant = "full" }: SeekBarControlProps) {
@@ -20,6 +20,32 @@ export function SeekBarControl({ variant = "full" }: SeekBarControlProps) {
     "--range-progress": `${pct}%`,
     "--range-color": "#ff0033",
   } as CSSProperties;
+
+  if (variant === "time") {
+    return (
+      <span className="hidden sm:inline-block font-mono text-xs tabular-nums text-[#AAAAAA] shrink-0">
+        {formatTime(currentTime)} / {formatTime(duration)}
+      </span>
+    );
+  }
+
+  if (variant === "edge") {
+    return (
+      <div className="relative h-2 w-full flex items-center -mt-1">
+        <input
+          type="range"
+          min={0}
+          max={duration || 1}
+          step={0.1}
+          value={Math.min(currentTime, duration || 1)}
+          onChange={(e) => seekTo(parseFloat(e.target.value))}
+          style={rangeStyle}
+          aria-label="Seek audio"
+          className="vocastream-range w-full !rounded-none"
+        />
+      </div>
+    );
+  }
 
   if (variant === "line") {
     return (

@@ -108,7 +108,7 @@ export function PlaylistDetailView() {
             <button
               type="button"
               disabled={tracks.length === 0}
-              onClick={() => playTrack(tracks[0], tracks)}
+              onClick={() => playTrack(tracks[0], tracks, title)}
               className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-bold text-[#030303] hover:bg-zinc-200 disabled:opacity-40 transition-colors cursor-pointer"
             >
               <Play className="h-4 w-4 fill-current translate-x-0.5" />
@@ -118,7 +118,7 @@ export function PlaylistDetailView() {
             <button
               type="button"
               disabled={tracks.length < 2}
-              onClick={() => playShuffled(tracks)}
+              onClick={() => playShuffled(tracks, title)}
               className="inline-flex items-center gap-2 rounded-full border border-[#212121] bg-[#030303] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#212121] disabled:opacity-40 transition-colors cursor-pointer"
             >
               <Shuffle className="h-4 w-4" />
@@ -146,6 +146,7 @@ export function PlaylistDetailView() {
               track={track}
               index={idx}
               contextQueue={tracks}
+              sourceLabel={title}
               onRemove={() =>
                 removeTrackFromPlaylist(activePlaylistId, track.videoId)
               }

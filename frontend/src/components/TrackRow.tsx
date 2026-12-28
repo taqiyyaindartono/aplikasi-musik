@@ -19,6 +19,7 @@ interface TrackRowProps {
   track: Track;
   index?: number;
   contextQueue?: Track[];
+  sourceLabel?: string;
   onRemove?: () => void;
 }
 
@@ -26,6 +27,7 @@ function TrackRowComponent({
   track,
   index,
   contextQueue,
+  sourceLabel,
   onRemove,
 }: TrackRowProps) {
   const isActive = usePlayerStore(
@@ -50,7 +52,7 @@ function TrackRowComponent({
     if (isActive) {
       togglePlay();
     } else {
-      playTrack(track, contextQueue);
+      playTrack(track, contextQueue, sourceLabel);
     }
   };
 

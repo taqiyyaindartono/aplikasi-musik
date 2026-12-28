@@ -14,6 +14,7 @@ import {
   LIKED_PLAYLIST_ID,
   useLibraryStore,
 } from "@/store/useLibraryStore";
+import { usePlayerStore } from "@/store/usePlayerStore";
 
 const NAV_ITEMS: { id: MainTab; label: string; icon: typeof Home }[] = [
   { id: "home", label: "Beranda", icon: Home },
@@ -40,6 +41,17 @@ export function AppNavigation() {
   const setActiveTab = useLibraryStore((s) => s.setActiveTab);
   const openPlaylistDetail = useLibraryStore((s) => s.openPlaylistDetail);
   const openCreatePlaylist = useLibraryStore((s) => s.openCreatePlaylist);
+  const closeNowPlaying = usePlayerStore((s) => s.closeNowPlaying);
+
+  const handleSelectTab = (tab: MainTab) => {
+    closeNowPlaying();
+    setActiveTab(tab);
+  };
+
+  const handleSelectPlaylist = (id: string) => {
+    closeNowPlaying();
+    openPlaylistDetail(id);
+  };
 
   return (
     <>
@@ -47,7 +59,7 @@ export function AppNavigation() {
         <div className="flex items-center gap-2.5 px-5 py-5">
           <button
             type="button"
-            onClick={() => setActiveTab("home")}
+            onClick={() => handleSelectTab("home")}
             className="flex items-center gap-2.5 cursor-pointer focus:outline-none"
           >
             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FF0033] text-white">
@@ -67,7 +79,7 @@ export function AppNavigation() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => handleSelectTab(item.id)}
                 className={`flex w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
                   isActive
                     ? "bg-[#212121] text-white"
@@ -98,7 +110,7 @@ export function AppNavigation() {
           <div className="lyrics-scroll flex-1 overflow-y-auto space-y-1 pr-1">
             <button
               type="button"
-              onClick={() => openPlaylistDetail(LIKED_PLAYLIST_ID)}
+              onClick={() => handleSelectPlaylist(LIKED_PLAYLIST_ID)}
               className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors cursor-pointer ${
                 activePlaylistId === LIKED_PLAYLIST_ID
                   ? "bg-[#212121] text-white"
@@ -124,7 +136,7 @@ export function AppNavigation() {
                 <button
                   key={pl.id}
                   type="button"
-                  onClick={() => openPlaylistDetail(pl.id)}
+                  onClick={() => handleSelectPlaylist(pl.id)}
                   className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors cursor-pointer ${
                     isSelected
                       ? "bg-[#212121] text-white"
@@ -161,7 +173,7 @@ export function AppNavigation() {
         <div className="px-3 pt-3 border-t border-[#212121]">
           <button
             type="button"
-            onClick={() => setActiveTab("account")}
+            onClick={() => handleSelectTab("account")}
             className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-[#121212] transition-colors cursor-pointer"
           >
             <div
@@ -193,7 +205,7 @@ export function AppNavigation() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => handleSelectTab(item.id)}
                 className={`flex flex-col items-center justify-center gap-1 py-1.5 transition-colors cursor-pointer ${
                   isActive ? "text-white" : "text-[#AAAAAA]"
                 }`}

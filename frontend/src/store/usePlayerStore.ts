@@ -45,13 +45,17 @@ export function registerPlaybackHandlers(
   directPauseHandler = onPause;
 }
 
+export type RepeatMode = "off" | "all" | "one";
+
 interface PlayerState {
   currentTrack: Track | null;
   queue: Track[];
+  queueSource: string;
   currentIndex: number;
   recommendations: Track[];
   isLoadingRecommendations: boolean;
   autoPlay: boolean;
+  repeatMode: RepeatMode;
 
   isPlaying: boolean;
   isLoadingAudio: boolean;
@@ -67,12 +71,15 @@ interface PlayerState {
   hasHydrated: boolean;
 
   hydrate: () => void;
-  playTrack: (track: Track, newQueue?: Track[]) => void;
-  playShuffled: (tracks: Track[]) => void;
+  playTrack: (track: Track, newQueue?: Track[], sourceLabel?: string) => void;
+  playShuffled: (tracks: Track[], sourceLabel?: string) => void;
   playFromQueue: (index: number) => void;
+  playFromRecommendations: (track: Track) => void;
   addToQueue: (track: Track) => void;
   removeFromQueue: (index: number) => void;
   clearQueue: () => void;
+  shuffleQueue: () => void;
+  cycleRepeatMode: () => void;
 
   setRecommendations: (tracks: Track[]) => void;
   setIsLoadingRecommendations: (loading: boolean) => void;
@@ -102,10 +109,12 @@ interface PlayerState {
 export const usePlayerStore = create<PlayerState>((set, get) => ({
   currentTrack: null,
   queue: [],
+  queueSource: "",
   currentIndex: -1,
   recommendations: [],
   isLoadingRecommendations: false,
   autoPlay: true,
+  repeatMode: "off",
 
   isPlaying: false,
   isLoadingAudio: false,
@@ -129,10 +138,10 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     });
   },
 
-  playTrack: (track, newQueue) => {
-    const state = get();
-    let updatedQueue = state.queue;
-    let targetIndex = state.currentIndex;
+  playTrack: (track, newQueue, sourceLabel) => {
+    let updatedQueue: Track[];
+    let targetIndex: number;
+    let nextSource: string;
 
     if (newQueue && newQueue.length > 0) {
       updatedQueue = newQueue;
@@ -141,21 +150,17 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         updatedQueue = [track, ...newQueue];
         targetIndex = 0;
       }
+      nextSource = sourceLabel || `Mix ${track.title}`;
     } else {
-      const existingIdx = state.queue.findIndex(
-        (t) => t.videoId === track.videoId
-      );
-      if (existingIdx !== -1) {
-        targetIndex = existingIdx;
-      } else {
-        updatedQueue = [...state.queue, track];
-        targetIndex = updatedQueue.length - 1;
-      }
+      updatedQueue = [track];
+      targetIndex = 0;
+      nextSource = sourceLabel || `Mix ${track.title}`;
     }
 
     set({
       currentTrack: track,
       queue: updatedQueue,
+      queueSource: nextSource,
       currentIndex: targetIndex,
       isPlaying: true,
       isLoadingAudio: true,
@@ -167,14 +172,70 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     directPlayHandler?.(track.videoId);
   },
 
-  playShuffled: (tracks) => {
+  playShuffled: (tracks, sourceLabel) => {
     if (!tracks || tracks.length === 0) return;
     const shuffled = [...tracks];
     for (let i = shuffled.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
     }
-    get().playTrack(shuffled[0], shuffled);
+    get().playTrack(shuffled[0], shuffled, sourceLabel);
+  },
+
+  playFromRecommendations: (track) => {
+    const { queue, currentIndex, recommendations } = get();
+    const playedSoFar =
+      currentIndex >= 0 ? queue.slice(0, currentIndex + 1) : [];
+    const remainingRecs = recommendations.filter(
+      (t) =>
+        t.videoId !== track.videoId &&
+        !playedSoFar.some((p) => p.videoId === t.videoId)
+    );
+    const nextQueue = [...playedSoFar, track];
+    const nextIndex = nextQueue.length - 1;
+
+    set({
+      currentTrack: track,
+      queue: nextQueue,
+      currentIndex: nextIndex,
+      recommendations: remainingRecs,
+      isPlaying: true,
+      isLoadingAudio: true,
+      audioError: null,
+      currentTime: 0,
+      duration: 0,
+    });
+    useLibraryStore.getState().recordPlayStat(track);
+    directPlayHandler?.(track.videoId);
+  },
+
+  shuffleQueue: () => {
+    const { queue, currentIndex, recommendations } = get();
+    if (queue.length > currentIndex + 2) {
+      const beforeAndCurrent = queue.slice(0, currentIndex + 1);
+      const upcoming = [...queue.slice(currentIndex + 1)];
+      for (let i = upcoming.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [upcoming[i], upcoming[j]] = [upcoming[j], upcoming[i]];
+      }
+      set({ queue: [...beforeAndCurrent, ...upcoming] });
+      return;
+    }
+    if (recommendations.length > 1) {
+      const shuffledRecs = [...recommendations];
+      for (let i = shuffledRecs.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffledRecs[i], shuffledRecs[j]] = [shuffledRecs[j], shuffledRecs[i]];
+      }
+      set({ recommendations: shuffledRecs });
+    }
+  },
+
+  cycleRepeatMode: () => {
+    const current = get().repeatMode;
+    const next: RepeatMode =
+      current === "off" ? "all" : current === "all" ? "one" : "off";
+    set({ repeatMode: next });
   },
 
   playFromQueue: (index) => {
@@ -279,8 +340,21 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   },
 
   playNext: () => {
-    const { queue, currentIndex, autoPlay, recommendations, currentTrack } =
-      get();
+    const {
+      queue,
+      currentIndex,
+      autoPlay,
+      repeatMode,
+      recommendations,
+      currentTrack,
+    } = get();
+
+    if (repeatMode === "one" && currentTrack) {
+      get().seekTo(0);
+      set({ isPlaying: true });
+      directPlayHandler?.();
+      return;
+    }
 
     if (queue.length > 0 && currentIndex + 1 < queue.length) {
       get().playFromQueue(currentIndex + 1);
@@ -288,31 +362,22 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     }
 
     if (autoPlay && recommendations.length > 0) {
-      const queueIds = new Set(queue.slice(-5).map((t) => t.videoId));
-      if (currentTrack) queueIds.add(currentTrack.videoId);
+      const playedIds = new Set(queue.slice(-8).map((t) => t.videoId));
+      if (currentTrack) playedIds.add(currentTrack.videoId);
 
       const candidate =
-        recommendations.find((t) => !queueIds.has(t.videoId)) ||
+        recommendations.find((t) => !playedIds.has(t.videoId)) ||
         recommendations.find((t) => t.videoId !== currentTrack?.videoId);
 
       if (candidate) {
-        const nextQueue = [...queue, candidate];
-        const nextIndex = nextQueue.length - 1;
-
-        set({
-          currentTrack: candidate,
-          queue: nextQueue,
-          currentIndex: nextIndex,
-          isPlaying: true,
-          isLoadingAudio: true,
-          audioError: null,
-          currentTime: 0,
-          duration: 0,
-        });
-        useLibraryStore.getState().recordPlayStat(candidate);
-        directPlayHandler?.(candidate.videoId);
+        get().playFromRecommendations(candidate);
         return;
       }
+    }
+
+    if (repeatMode === "all" && queue.length > 0) {
+      get().playFromQueue(0);
+      return;
     }
 
     set({ isPlaying: false });

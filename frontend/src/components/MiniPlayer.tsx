@@ -2,13 +2,17 @@
 
 import type { CSSProperties } from "react";
 import {
+  ChevronDown,
   ChevronUp,
   Heart,
-  ListMusic,
+  ListPlus,
   Loader2,
   Music,
   Pause,
   Play,
+  Repeat,
+  Repeat1,
+  Shuffle,
   SkipBack,
   SkipForward,
   Volume2,
@@ -17,6 +21,7 @@ import {
 import { usePlayerStore } from "@/store/usePlayerStore";
 import { useLibraryStore } from "@/store/useLibraryStore";
 import { SeekBarControl } from "@/components/SeekBarControl";
+import { navigateBackSafe } from "@/components/HistoryBackController";
 
 export function MiniPlayer() {
   const currentTrack = usePlayerStore((s) => s.currentTrack);
@@ -24,7 +29,8 @@ export function MiniPlayer() {
   const isLoadingAudio = usePlayerStore((s) => s.isLoadingAudio);
   const volume = usePlayerStore((s) => s.volume);
   const isMuted = usePlayerStore((s) => s.isMuted);
-  const queue = usePlayerStore((s) => s.queue);
+  const repeatMode = usePlayerStore((s) => s.repeatMode);
+  const isNowPlayingOpen = usePlayerStore((s) => s.isNowPlayingOpen);
 
   const togglePlay = usePlayerStore((s) => s.togglePlay);
   const playNext = usePlayerStore((s) => s.playNext);
@@ -32,7 +38,9 @@ export function MiniPlayer() {
   const setVolume = usePlayerStore((s) => s.setVolume);
   const toggleMute = usePlayerStore((s) => s.toggleMute);
   const openNowPlaying = usePlayerStore((s) => s.openNowPlaying);
-  const toggleQueue = usePlayerStore((s) => s.toggleQueue);
+  const closeNowPlaying = usePlayerStore((s) => s.closeNowPlaying);
+  const shuffleQueue = usePlayerStore((s) => s.shuffleQueue);
+  const cycleRepeatMode = usePlayerStore((s) => s.cycleRepeatMode);
 
   const isLiked = useLibraryStore((s) =>
     currentTrack
@@ -40,118 +48,128 @@ export function MiniPlayer() {
       : false
   );
   const toggleLike = useLibraryStore((s) => s.toggleLike);
+  const openAddToPlaylist = useLibraryStore((s) => s.openAddToPlaylist);
 
   if (!currentTrack) return null;
 
+  const handleToggleExpand = () => {
+    if (isNowPlayingOpen) {
+      navigateBackSafe(closeNowPlaying);
+    } else {
+      openNowPlaying();
+    }
+  };
+
   return (
-    <div className="fixed bottom-[68px] left-2 right-2 md:bottom-0 md:left-0 md:right-0 z-40 overflow-hidden rounded-xl md:rounded-none border border-[#212121] md:border-x-0 md:border-b-0 bg-[#121212]">
-      <SeekBarControl variant="line" />
+    <div
+      className={`fixed left-2 right-2 md:left-0 md:right-0 md:bottom-0 z-[55] rounded-xl md:rounded-none border border-[#212121] md:border-x-0 md:border-b-0 bg-[#181818] md:bg-[#212121] ${
+        isNowPlayingOpen ? "bottom-2" : "bottom-[68px]"
+      }`}
+    >
+      <SeekBarControl variant="edge" />
 
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2.5 sm:gap-3 px-3 sm:px-6 py-2 sm:py-3">
-        <button
-          type="button"
-          onClick={openNowPlaying}
-          className="group flex min-w-0 flex-1 md:flex-none md:w-[30%] items-center gap-3 text-left cursor-pointer focus:outline-none"
-        >
-          <div className="relative h-10 w-10 sm:h-12 sm:w-12 shrink-0 overflow-hidden rounded-lg bg-[#212121]">
-            {currentTrack.thumbnail ? (
-              <img
-                src={currentTrack.thumbnail}
-                alt={currentTrack.title}
-                loading="lazy"
-                decoding="async"
-                className="h-full w-full object-cover"
-              />
+      <div className="mx-auto flex h-14 sm:h-[68px] items-center justify-between gap-2 sm:gap-4 px-3 sm:px-5">
+        {/* Left: Transport controls + Time (exact YouTube Music bar) */}
+        <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={playPrev}
+            aria-label="Lagu sebelumnya"
+            className="hidden sm:flex h-9 w-9 items-center justify-center rounded-full text-white hover:bg-white/10 transition-colors cursor-pointer"
+          >
+            <SkipBack className="h-5 w-5 fill-current" />
+          </button>
+
+          <button
+            type="button"
+            onClick={togglePlay}
+            aria-label={isPlaying ? "Jeda" : "Putar"}
+            className="flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/10 transition-colors cursor-pointer"
+          >
+            {isLoadingAudio ? (
+              <Loader2 className="h-6 w-6 animate-spin" />
+            ) : isPlaying ? (
+              <Pause className="h-6 w-6 fill-current" />
             ) : (
-              <div className="flex h-full w-full items-center justify-center text-[#AAAAAA]">
-                <Music className="h-4 w-4" />
-              </div>
+              <Play className="h-6 w-6 fill-current translate-x-0.5" />
             )}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-white">
-              {currentTrack.title}
-            </p>
-            <p className="truncate text-xs text-[#AAAAAA]">
-              {currentTrack.artist}
-            </p>
-          </div>
-        </button>
+          </button>
 
-        <div className="flex flex-col items-center gap-1.5 md:w-[40%]">
-          <div className="flex items-center gap-1.5 sm:gap-4">
-            <button
-              type="button"
-              onClick={playPrev}
-              aria-label="Lagu sebelumnya"
-              className="hidden sm:flex h-8 w-8 items-center justify-center rounded-full text-white hover:bg-[#212121] transition-colors cursor-pointer"
-            >
-              <SkipBack className="h-4 w-4 fill-current" />
-            </button>
+          <button
+            type="button"
+            onClick={playNext}
+            aria-label="Lagu selanjutnya"
+            className="flex h-9 w-9 items-center justify-center rounded-full text-white hover:bg-white/10 transition-colors cursor-pointer"
+          >
+            <SkipForward className="h-5 w-5 fill-current" />
+          </button>
 
-            <button
-              type="button"
-              onClick={togglePlay}
-              aria-label={isPlaying ? "Jeda" : "Putar"}
-              className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-white text-[#030303] hover:bg-zinc-200 transition-colors cursor-pointer"
-            >
-              {isLoadingAudio ? (
-                <Loader2 className="h-4 w-4 sm:h-5 sm:w-5 animate-spin" />
-              ) : isPlaying ? (
-                <Pause className="h-4 w-4 sm:h-5 sm:w-5 fill-current" />
-              ) : (
-                <Play className="h-4 w-4 sm:h-5 sm:w-5 fill-current translate-x-0.5" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={playNext}
-              aria-label="Lagu selanjutnya"
-              className="flex h-8 w-8 items-center justify-center rounded-full text-white hover:bg-[#212121] transition-colors cursor-pointer"
-            >
-              <SkipForward className="h-4 w-4 fill-current" />
-            </button>
-          </div>
-
-          <SeekBarControl variant="compact" />
+          <SeekBarControl variant="time" />
         </div>
 
-        <div className="flex items-center justify-end gap-1 sm:gap-2 md:w-[30%]">
+        {/* Center: Artwork + Track Meta + Like + Save */}
+        <div className="flex min-w-0 flex-1 items-center justify-start md:justify-center gap-3">
           <button
             type="button"
-            onClick={() => toggleLike(currentTrack)}
-            aria-label={isLiked ? "Hapus dari Lagu Disukai" : "Sukai lagu"}
-            className={`hidden sm:flex h-9 w-9 items-center justify-center rounded-full transition-colors cursor-pointer ${
-              isLiked
-                ? "text-[#FF0033] hover:bg-[#212121]"
-                : "text-[#AAAAAA] hover:bg-[#212121] hover:text-white"
-            }`}
+            onClick={handleToggleExpand}
+            className="flex min-w-0 items-center gap-3 text-left cursor-pointer focus:outline-none max-w-md"
           >
-            <Heart className={`h-4 w-4 ${isLiked ? "fill-current" : ""}`} />
+            <div className="h-10 w-10 shrink-0 overflow-hidden rounded bg-[#121212]">
+              {currentTrack.thumbnail ? (
+                <img
+                  src={currentTrack.thumbnail}
+                  alt={currentTrack.title}
+                  loading="lazy"
+                  decoding="async"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center text-[#AAAAAA]">
+                  <Music className="h-4 w-4" />
+                </div>
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-white">
+                {currentTrack.title}
+              </p>
+              <p className="truncate text-xs text-[#AAAAAA]">
+                {currentTrack.artist}
+              </p>
+            </div>
           </button>
 
-          <button
-            type="button"
-            onClick={toggleQueue}
-            title="Antrean lagu"
-            aria-label="Antrean lagu"
-            className="relative hidden sm:flex h-9 w-9 items-center justify-center rounded-full text-[#AAAAAA] hover:bg-[#212121] hover:text-white transition-colors cursor-pointer"
-          >
-            <ListMusic className="h-4 w-4" />
-            {queue.length > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#FF0033] px-1 text-[10px] font-bold text-white">
-                {queue.length}
-              </span>
-            )}
-          </button>
+          <div className="hidden md:flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => toggleLike(currentTrack)}
+              aria-label={isLiked ? "Hapus dari Lagu Disukai" : "Sukai lagu"}
+              className={`flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 transition-colors cursor-pointer ${
+                isLiked ? "text-[#FF0033]" : "text-[#AAAAAA] hover:text-white"
+              }`}
+            >
+              <Heart className={`h-4 w-4 ${isLiked ? "fill-current" : ""}`} />
+            </button>
+            <button
+              type="button"
+              onClick={() => openAddToPlaylist(currentTrack)}
+              title="Simpan ke Playlist"
+              aria-label="Simpan ke Playlist"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-[#AAAAAA] hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+            >
+              <ListPlus className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
 
-          <div className="hidden lg:flex items-center gap-2">
+        {/* Right: Volume + Repeat + Shuffle + Expand/Collapse */}
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          <div className="hidden lg:flex items-center gap-2 mr-1">
             <button
               type="button"
               onClick={toggleMute}
               aria-label={isMuted ? "Unmute" : "Mute"}
-              className={`flex h-8 w-8 items-center justify-center rounded-full hover:bg-[#212121] transition-colors cursor-pointer ${
+              className={`flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/10 transition-colors cursor-pointer ${
                 isMuted || volume === 0 ? "text-[#71717A]" : "text-white"
               }`}
             >
@@ -175,21 +193,50 @@ export function MiniPlayer() {
                 } as CSSProperties
               }
               aria-label="Volume"
-              className="vocastream-range w-24"
+              className="vocastream-range w-20"
             />
-            <span className="w-8 font-mono text-[11px] tabular-nums text-[#AAAAAA]">
-              {Math.round((isMuted ? 0 : volume) * 100)}%
-            </span>
           </div>
 
           <button
             type="button"
-            onClick={openNowPlaying}
-            title="Buka tampilan penuh"
-            aria-label="Buka tampilan penuh"
-            className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-[#212121] text-white hover:bg-[#2b2b2b] transition-colors cursor-pointer"
+            onClick={cycleRepeatMode}
+            title={`Ulangi: ${repeatMode}`}
+            aria-label="Mode ulangi"
+            className={`hidden sm:flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/10 transition-colors cursor-pointer ${
+              repeatMode !== "off" ? "text-[#FF0033]" : "text-[#AAAAAA]"
+            }`}
           >
-            <ChevronUp className="h-4 w-4" />
+            {repeatMode === "one" ? (
+              <Repeat1 className="h-4 w-4" />
+            ) : (
+              <Repeat className="h-4 w-4" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={shuffleQueue}
+            title="Acak antrean"
+            aria-label="Acak antrean"
+            className="hidden sm:flex h-9 w-9 items-center justify-center rounded-full text-[#AAAAAA] hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+          >
+            <Shuffle className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleToggleExpand}
+            title={isNowPlayingOpen ? "Perkecil pemutar" : "Buka pemutar penuh"}
+            aria-label={
+              isNowPlayingOpen ? "Perkecil pemutar" : "Buka pemutar penuh"
+            }
+            className="flex h-9 w-9 items-center justify-center rounded-full text-white hover:bg-white/10 transition-colors cursor-pointer"
+          >
+            {isNowPlayingOpen ? (
+              <ChevronDown className="h-5 w-5" />
+            ) : (
+              <ChevronUp className="h-5 w-5" />
+            )}
           </button>
         </div>
       </div>
