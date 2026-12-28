@@ -78,7 +78,7 @@ export function PlaylistDetailView() {
       <div className="flex flex-col sm:flex-row items-center sm:items-end gap-6 rounded-2xl border border-[#212121] bg-[#121212] p-6">
         <div className="flex h-40 w-40 sm:h-44 sm:w-44 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#212121] bg-[#030303]">
           {isLikedView ? (
-            <Heart className="h-14 w-14 fill-[#10B981] text-[#10B981]" />
+            <Heart className="h-14 w-14 fill-[#FF0033] text-[#FF0033]" />
           ) : tracks[0]?.thumbnail ? (
             <img
               src={tracks[0].thumbnail}
@@ -93,7 +93,7 @@ export function PlaylistDetailView() {
         </div>
 
         <div className="flex-1 text-center sm:text-left min-w-0">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#10B981]">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#FF0033]">
             {isLikedView ? "Playlist Otomatis" : "Playlist"}
           </span>
           <h1 className="mt-1 font-display text-2xl sm:text-4xl font-bold tracking-tight text-white">

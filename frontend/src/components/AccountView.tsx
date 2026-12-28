@@ -236,21 +236,21 @@ export function AccountView() {
 
       <div className="grid grid-cols-3 gap-3">
         <div className="rounded-xl border border-[#212121] bg-[#121212] p-4">
-          <Heart className="h-4 w-4 text-[#10B981]" />
+          <Heart className="h-4 w-4 text-[#FF0033]" />
           <p className="mt-2 font-display text-2xl font-bold text-white">
             {likedSongs.length}
           </p>
           <p className="text-xs text-[#AAAAAA]">Lagu Disukai</p>
         </div>
         <div className="rounded-xl border border-[#212121] bg-[#121212] p-4">
-          <ListMusic className="h-4 w-4 text-[#10B981]" />
+          <ListMusic className="h-4 w-4 text-[#FF0033]" />
           <p className="mt-2 font-display text-2xl font-bold text-white">
             {playlists.length}
           </p>
           <p className="text-xs text-[#AAAAAA]">Playlist</p>
         </div>
         <div className="rounded-xl border border-[#212121] bg-[#121212] p-4">
-          <BarChart3 className="h-4 w-4 text-[#10B981]" />
+          <BarChart3 className="h-4 w-4 text-[#FF0033]" />
           <p className="mt-2 font-display text-2xl font-bold text-white">
             {totalPlays}
           </p>
@@ -297,7 +297,7 @@ export function AccountView() {
                     <h2 className="truncate font-display text-lg font-bold text-white">
                       {profile.displayName}
                     </h2>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#212121] px-2.5 py-0.5 text-[10px] font-semibold text-[#10B981]">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#212121] px-2.5 py-0.5 text-[10px] font-semibold text-[#FF0033]">
                       <Cloud className="h-3 w-3" />
                       {syncStatus === "syncing"
                         ? "Menyinkronkan"
@@ -353,7 +353,7 @@ export function AccountView() {
         ) : (
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#212121] text-[#10B981]">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#212121] text-[#FF0033]">
                 <Cloud className="h-5 w-5" />
               </div>
               <div>
@@ -441,7 +441,7 @@ export function AccountView() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Email kamu"
-                  className="w-full rounded-lg border border-[#212121] bg-[#030303] py-2.5 pl-10 pr-3.5 text-sm text-white placeholder:text-[#71717A] focus:border-[#10B981] focus:outline-none"
+                  className="w-full rounded-lg border border-[#212121] bg-[#030303] py-2.5 pl-10 pr-3.5 text-sm text-white placeholder:text-[#71717A] focus:border-[#FF0033] focus:outline-none"
                 />
               </div>
 
@@ -452,13 +452,13 @@ export function AccountView() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Password (min. 6 karakter)"
-                className="w-full rounded-lg border border-[#212121] bg-[#030303] px-3.5 py-2.5 text-sm text-white placeholder:text-[#71717A] focus:border-[#10B981] focus:outline-none"
+                className="w-full rounded-lg border border-[#212121] bg-[#030303] px-3.5 py-2.5 text-sm text-white placeholder:text-[#71717A] focus:border-[#FF0033] focus:outline-none"
               />
 
               <button
                 type="submit"
                 disabled={authLoading}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#10B981] px-5 py-2.5 text-xs font-bold text-[#030303] hover:bg-emerald-400 disabled:opacity-50 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-lg bg-[#FF0033] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#e6002e] disabled:opacity-50 transition-colors cursor-pointer"
               >
                 {authLoading ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -516,7 +516,7 @@ export function AccountView() {
                 value={nameInput}
                 onChange={(e) => setNameInput(e.target.value)}
                 placeholder="Nama kamu..."
-                className="flex-1 rounded-lg border border-[#212121] bg-[#030303] px-3.5 py-2 text-sm text-white placeholder:text-[#71717A] focus:border-[#10B981] focus:outline-none"
+                className="flex-1 rounded-lg border border-[#212121] bg-[#030303] px-3.5 py-2 text-sm text-white placeholder:text-[#71717A] focus:border-[#FF0033] focus:outline-none"
               />
               <button
                 type="button"
@@ -566,7 +566,7 @@ export function AccountView() {
 
       <section className="rounded-xl border border-[#212121] bg-[#121212] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3.5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#212121] text-[#10B981]">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#212121] text-[#FF0033]">
             <BarChart3 className="h-5 w-5" />
           </div>
           <div>
@@ -595,7 +595,7 @@ export function AccountView() {
 
       <section className="rounded-xl border border-[#212121] bg-[#121212] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3.5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#212121] text-[#10B981]">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#212121] text-[#FF0033]">
             <Smartphone className="h-5 w-5" />
           </div>
           <div>
@@ -651,7 +651,7 @@ export function AccountView() {
             onClick={() => fileInputRef.current?.click()}
             className="inline-flex items-center gap-2 rounded-lg border border-[#212121] bg-[#030303] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#212121] transition-colors cursor-pointer"
           >
-            <Upload className="h-4 w-4 text-[#10B981]" />
+            <Upload className="h-4 w-4 text-[#FF0033]" />
             Import &amp; Gabungkan (.json)
           </button>
 

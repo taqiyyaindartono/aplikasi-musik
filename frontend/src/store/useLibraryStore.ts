@@ -17,10 +17,10 @@ export const CURRENT_SCHEMA_VERSION = 3;
 export const LIKED_PLAYLIST_ID = "__liked__";
 
 export const AVATAR_COLORS = [
-  "bg-emerald-600",
-  "bg-sky-600",
+  "bg-[#FF0033]",
   "bg-rose-600",
   "bg-amber-600",
+  "bg-sky-600",
   "bg-violet-600",
 ];
 

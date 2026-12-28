@@ -74,7 +74,7 @@ export default function RootLayout({
       lang="id"
       className={`${jakarta.variable} ${outfit.variable} ${jetbrainsMono.variable} dark`}
     >
-      <body className="font-sans bg-[#030303] text-white min-h-screen selection:bg-[#10B981]/30 selection:text-white overscroll-none">
+      <body className="font-sans bg-[#030303] text-white min-h-screen selection:bg-[#FF0033]/30 selection:text-white overscroll-none">
         <AppNavigation />
         <div className="md:pl-64 min-h-screen">{children}</div>
         <HistoryBackController />

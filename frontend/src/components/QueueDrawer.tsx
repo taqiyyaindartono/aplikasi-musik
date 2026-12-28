@@ -41,7 +41,7 @@ export function QueueDrawer() {
       <aside className="relative z-10 flex h-full w-full max-w-sm flex-col border-l border-[#212121] bg-[#030303]">
         <div className="flex items-center justify-between border-b border-[#212121] px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <ListMusic className="h-5 w-5 text-[#10B981]" />
+            <ListMusic className="h-5 w-5 text-[#FF0033]" />
             <h3 className="font-display text-base font-semibold text-white">
               Antrean ({queue.length})
             </h3>
@@ -82,7 +82,7 @@ export function QueueDrawer() {
             aria-checked={autoPlay}
             onClick={toggleAutoPlay}
             className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
-              autoPlay ? "bg-[#10B981]" : "bg-[#212121]"
+              autoPlay ? "bg-[#FF0033]" : "bg-[#212121]"
             }`}
           >
             <span
@@ -108,7 +108,7 @@ export function QueueDrawer() {
                     onClick={() => playFromQueue(idx)}
                     className={`group flex items-center gap-3 rounded-lg px-2.5 py-2 transition-colors cursor-pointer ${
                       isCurrent
-                        ? "bg-[#212121] border border-[#10B981]/40"
+                        ? "bg-[#212121] border border-[#FF0033]/40"
                         : "hover:bg-[#121212]"
                     }`}
                   >
@@ -122,7 +122,7 @@ export function QueueDrawer() {
                     <div className="min-w-0 flex-1">
                       <p
                         className={`truncate text-sm font-medium ${
-                          isCurrent ? "text-[#10B981]" : "text-white"
+                          isCurrent ? "text-[#FF0033]" : "text-white"
                         }`}
                       >
                         {track.title}
@@ -151,7 +151,7 @@ export function QueueDrawer() {
           <div className="border-t border-[#212121] pt-4">
             <div className="mb-2.5 flex items-center justify-between px-2">
               <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#AAAAAA]">
-                <Sparkles className="h-3.5 w-3.5 text-[#10B981]" />
+                <Sparkles className="h-3.5 w-3.5 text-[#FF0033]" />
                 <span>Rekomendasi Untukmu</span>
               </div>
               {isLoadingRecommendations && (
@@ -194,7 +194,7 @@ export function QueueDrawer() {
                       }}
                       title="Tambahkan ke antrean"
                       aria-label="Tambahkan ke antrean"
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#AAAAAA] opacity-70 sm:opacity-0 sm:group-hover:opacity-100 hover:bg-[#212121] hover:text-[#10B981] transition-opacity cursor-pointer"
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#AAAAAA] opacity-70 sm:opacity-0 sm:group-hover:opacity-100 hover:bg-[#212121] hover:text-[#FF0033] transition-opacity cursor-pointer"
                     >
                       <ListPlus className="h-3.5 w-3.5" />
                     </button>

@@ -81,7 +81,7 @@ export function PlaylistModals() {
             <button
               type="button"
               onClick={() => openCreatePlaylist(addToPlaylistTrack)}
-              className="mt-3 flex w-full items-center gap-3 rounded-lg border border-dashed border-[#10B981]/50 bg-[#030303] px-3.5 py-2.5 text-sm font-semibold text-[#10B981] hover:bg-[#212121] transition-colors cursor-pointer"
+              className="mt-3 flex w-full items-center gap-3 rounded-lg border border-dashed border-[#FF0033]/50 bg-[#030303] px-3.5 py-2.5 text-sm font-semibold text-[#FF0033] hover:bg-[#212121] transition-colors cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               <span>Buat Playlist Baru</span>
@@ -99,7 +99,7 @@ export function PlaylistModals() {
                     className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 hover:bg-[#212121] transition-colors cursor-pointer"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[#212121] text-[#10B981]">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[#212121] text-[#FF0033]">
                         <Heart className="h-4 w-4 fill-current" />
                       </div>
                       <div className="text-left min-w-0">
@@ -114,7 +114,7 @@ export function PlaylistModals() {
                     <div
                       className={`flex h-6 w-6 items-center justify-center rounded-full border ${
                         liked
-                          ? "border-[#10B981] bg-[#10B981] text-[#030303]"
+                          ? "border-[#FF0033] bg-[#FF0033] text-white"
                           : "border-[#3a3a3a]"
                       }`}
                     >
@@ -168,7 +168,7 @@ export function PlaylistModals() {
                     <div
                       className={`flex h-6 w-6 items-center justify-center rounded-full border ${
                         inside
-                          ? "border-[#10B981] bg-[#10B981] text-[#030303]"
+                          ? "border-[#FF0033] bg-[#FF0033] text-white"
                           : "border-[#3a3a3a]"
                       }`}
                     >
@@ -228,7 +228,7 @@ export function PlaylistModals() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Misal: Favorit Harian"
-                  className="w-full rounded-lg border border-[#212121] bg-[#030303] px-3.5 py-2.5 text-sm text-white placeholder:text-[#71717A] focus:border-[#10B981] focus:outline-none"
+                  className="w-full rounded-lg border border-[#212121] bg-[#030303] px-3.5 py-2.5 text-sm text-white placeholder:text-[#71717A] focus:border-[#FF0033] focus:outline-none"
                 />
               </div>
 
@@ -245,12 +245,12 @@ export function PlaylistModals() {
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Kumpulan lagu pilihan..."
-                  className="w-full rounded-lg border border-[#212121] bg-[#030303] px-3.5 py-2 text-sm text-white placeholder:text-[#71717A] focus:border-[#10B981] focus:outline-none resize-none"
+                  className="w-full rounded-lg border border-[#212121] bg-[#030303] px-3.5 py-2 text-sm text-white placeholder:text-[#71717A] focus:border-[#FF0033] focus:outline-none resize-none"
                 />
               </div>
 
               {pendingTrackForNewPlaylist && (
-                <p className="text-xs text-[#10B981] bg-[#030303] border border-[#212121] rounded-lg px-3 py-2">
+                <p className="text-xs text-[#FF0033] bg-[#030303] border border-[#212121] rounded-lg px-3 py-2">
                   Lagu &ldquo;{pendingTrackForNewPlaylist.title}&rdquo; akan
                   otomatis dimasukkan.
                 </p>

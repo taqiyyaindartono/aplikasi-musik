@@ -133,40 +133,51 @@ async def search_suggestions(q: str = Query("", max_length=120)):
 @app.get("/api/py/search")
 async def search_tracks(
     q: str = Query(..., min_length=1),
+    filter: str = Query("all"),
     limit: int = Query(30, ge=1, le=50),
 ):
     ytm = _get_ytmusic()
     cleaned = q.strip()
-    songs: List[Dict[str, Any]] = []
-    videos: List[Dict[str, Any]] = []
+    filter_mode = filter.strip().lower()
+    raw_items: List[Dict[str, Any]] = []
 
-    try:
-        songs = ytm.search(cleaned, filter="songs", limit=min(limit, 25)) or []
-    except Exception:
-        songs = []
-
-    try:
-        videos = ytm.search(cleaned, filter="videos", limit=min(limit, 15)) or []
-    except Exception:
-        videos = []
-
-    if not songs and not videos:
+    if filter_mode == "songs":
         try:
-            fallback_all = ytm.search(cleaned, limit=limit) or []
-            songs = [
-                x for x in fallback_all
-                if x.get("resultType") in ("song", "video") and x.get("videoId")
-            ]
+            raw_items = ytm.search(cleaned, filter="songs", limit=limit) or []
         except Exception as exc:
             raise HTTPException(status_code=502, detail=f"Search failed: {exc}")
+    elif filter_mode == "videos":
+        try:
+            raw_items = ytm.search(cleaned, filter="videos", limit=limit) or []
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Search failed: {exc}")
+    else:
+        unfiltered: List[Dict[str, Any]] = []
+        songs_extra: List[Dict[str, Any]] = []
+        try:
+            unfiltered = ytm.search(cleaned, limit=limit) or []
+        except Exception:
+            unfiltered = []
+        try:
+            songs_extra = ytm.search(cleaned, filter="songs", limit=15) or []
+        except Exception:
+            songs_extra = []
+
+        if not unfiltered and not songs_extra:
+            raise HTTPException(status_code=502, detail="Search failed.")
+        raw_items = unfiltered + songs_extra
 
     seen = set()
-    results: List[Dict[str, str]] = []
+    results: List[Dict[str, Any]] = []
     enriched_count = 0
 
-    for item in songs + videos:
+    for item in raw_items:
         video_id = item.get("videoId")
         if not video_id or video_id in seen:
+            continue
+        result_type = str(item.get("resultType") or "").lower()
+        category = str(item.get("category") or "")
+        if result_type and result_type not in ("song", "video") and category != "Top result":
             continue
         seen.add(video_id)
 
@@ -174,12 +185,13 @@ async def search_tracks(
         if not duration and item.get("duration_seconds"):
             duration = _format_seconds_to_mmss(item.get("duration_seconds"))
 
-        record = {
+        record: Dict[str, Any] = {
             "videoId": video_id,
             "title": item.get("title") or "Unknown Title",
             "artist": _format_artists(item.get("artists")),
             "thumbnail": _extract_best_thumbnail(item.get("thumbnails")),
             "duration": duration,
+            "resultType": "video" if result_type == "video" else "song",
         }
 
         if (not record["duration"] or record["artist"] == "Unknown Artist") and enriched_count < 3:

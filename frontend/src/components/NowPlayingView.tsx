@@ -197,7 +197,7 @@ export function NowPlayingView() {
                       }
                       className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#212121] transition-colors cursor-pointer ${
                         isLiked
-                          ? "bg-[#121212] text-[#10B981]"
+                          ? "bg-[#121212] text-[#FF0033]"
                           : "bg-[#121212] text-[#AAAAAA] hover:bg-[#212121] hover:text-white"
                       }`}
                     >
@@ -262,7 +262,7 @@ export function NowPlayingView() {
                     className={`transition-colors cursor-pointer ${
                       isMuted || volume === 0
                         ? "text-[#71717A]"
-                        : "text-[#38BDF8]"
+                        : "text-white"
                     }`}
                   >
                     {isMuted || volume === 0 ? (
@@ -281,13 +281,13 @@ export function NowPlayingView() {
                     style={
                       {
                         "--range-progress": `${Math.round((isMuted ? 0 : volume) * 100)}%`,
-                        "--range-color": "#38bdf8",
+                        "--range-color": "#e4e4e7",
                       } as CSSProperties
                     }
                     aria-label="Volume master"
                     className="vocastream-range flex-1"
                   />
-                  <span className="w-9 text-right font-mono text-xs tabular-nums text-[#38BDF8]">
+                  <span className="w-9 text-right font-mono text-xs tabular-nums text-[#AAAAAA]">
                     {Math.round((isMuted ? 0 : volume) * 100)}%
                   </span>
                 </div>
@@ -307,7 +307,7 @@ export function NowPlayingView() {
               <div className="flex flex-1 min-h-0 flex-col rounded-xl bg-[#121212] border border-[#212121] overflow-hidden">
                 <div className="flex items-center justify-between px-4 py-3 border-b border-[#212121]">
                   <div className="flex items-center gap-2">
-                    <ListMusic className="h-4 w-4 text-[#10B981]" />
+                    <ListMusic className="h-4 w-4 text-[#FF0033]" />
                     <span className="text-xs font-semibold uppercase tracking-wider text-white">
                       Antrean ({queue.length})
                     </span>
@@ -321,7 +321,7 @@ export function NowPlayingView() {
                       aria-checked={autoPlay}
                       onClick={toggleAutoPlay}
                       className={`relative inline-flex h-5 w-10 items-center rounded-full transition-colors cursor-pointer ${
-                        autoPlay ? "bg-[#10B981]" : "bg-[#212121]"
+                        autoPlay ? "bg-[#FF0033]" : "bg-[#212121]"
                       }`}
                     >
                       <span
@@ -343,7 +343,7 @@ export function NowPlayingView() {
                           onClick={() => playFromQueue(idx)}
                           className={`group flex items-center gap-3 rounded-lg px-2.5 py-2 transition-colors cursor-pointer ${
                             isCurrent
-                              ? "bg-[#212121] border border-[#10B981]/50"
+                              ? "bg-[#212121] border border-[#FF0033]/50"
                               : "hover:bg-[#212121]"
                           }`}
                         >
@@ -357,7 +357,7 @@ export function NowPlayingView() {
                           <div className="min-w-0 flex-1">
                             <p
                               className={`truncate text-sm font-medium ${
-                                isCurrent ? "text-[#10B981]" : "text-white"
+                                isCurrent ? "text-[#FF0033]" : "text-white"
                               }`}
                             >
                               {track.title}
@@ -385,7 +385,7 @@ export function NowPlayingView() {
                   <div className="border-t border-[#212121] pt-4">
                     <div className="mb-2.5 flex items-center justify-between px-2">
                       <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#AAAAAA]">
-                        <Sparkles className="h-3.5 w-3.5 text-[#10B981]" />
+                        <Sparkles className="h-3.5 w-3.5 text-[#FF0033]" />
                         <span>Rekomendasi Untukmu</span>
                       </div>
                       {isLoadingRecommendations && (
@@ -423,7 +423,7 @@ export function NowPlayingView() {
                             }}
                             title="Tambahkan ke antrean"
                             aria-label="Tambahkan ke antrean"
-                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#AAAAAA] hover:bg-[#121212] hover:text-[#10B981] cursor-pointer"
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#AAAAAA] hover:bg-[#121212] hover:text-[#FF0033] cursor-pointer"
                           >
                             <ListPlus className="h-3.5 w-3.5" />
                           </button>

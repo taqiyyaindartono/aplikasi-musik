@@ -25,8 +25,8 @@ body {
   border-radius: 9999px;
   background: linear-gradient(
     to right,
-    var(--range-color, #10b981) 0%,
-    var(--range-color, #10b981) var(--range-progress, 0%),
+    var(--range-color, #ff0033) 0%,
+    var(--range-color, #ff0033) var(--range-progress, 0%),
     #2e2e2e var(--range-progress, 0%),
     #2e2e2e 100%
   );
@@ -46,7 +46,7 @@ body {
   height: 12px;
   border-radius: 9999px;
   background: #ffffff;
-  border: 2px solid var(--range-color, #10b981);
+  border: 2px solid var(--range-color, #ff0033);
   transition: transform 0.12s ease;
 }
 
@@ -59,7 +59,7 @@ body {
   height: 12px;
   border-radius: 9999px;
   background: #ffffff;
-  border: 2px solid var(--range-color, #10b981);
+  border: 2px solid var(--range-color, #ff0033);
 }
 
 .lyrics-scroll::-webkit-scrollbar {

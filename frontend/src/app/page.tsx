@@ -19,6 +19,7 @@ import {
   Heart,
   History,
   ListMusic,
+  ListPlus,
   Loader2,
   Play,
   Plus,
@@ -108,6 +109,9 @@ export default function HomePage() {
 
   const [query, setQuery] = useState("");
   const [lastSearched, setLastSearched] = useState("");
+  const [searchFilter, setSearchFilter] = useState<"all" | "songs" | "videos">(
+    "all"
+  );
   const [results, setResults] = useState<Track[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -317,9 +321,14 @@ export default function HomePage() {
     saveSearchHistory([]);
   };
 
-  const runSearch = async (rawQuery: string) => {
+  const runSearch = async (
+    rawQuery: string,
+    filterOverride?: "all" | "songs" | "videos"
+  ) => {
     const trimmed = rawQuery.trim();
     if (!trimmed) return;
+
+    const activeFilter = filterOverride ?? searchFilter;
 
     if (abortRef.current) abortRef.current.abort();
     const controller = new AbortController();
@@ -333,7 +342,7 @@ export default function HomePage() {
     setLastSearched(trimmed);
 
     try {
-      const data = await searchTracks(trimmed, controller.signal);
+      const data = await searchTracks(trimmed, controller.signal, activeFilter);
       setResults(data);
     } catch (err) {
       if ((err as Error)?.name === "AbortError") return;
@@ -414,7 +423,7 @@ export default function HomePage() {
           onClick={() => setActiveTab("home")}
           className="flex items-center gap-2 cursor-pointer"
         >
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#10B981] text-[#030303]">
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FF0033] text-white">
             <AudioLines className="h-4 w-4 stroke-[2.4]" />
           </div>
           <span className="font-display text-base font-bold tracking-tight text-white">
@@ -461,7 +470,7 @@ export default function HomePage() {
                   onClick={() => openPlaylistDetail(LIKED_PLAYLIST_ID)}
                   className="flex items-center gap-3 rounded-lg border border-[#212121] bg-[#030303] p-2.5 pr-4 text-left hover:bg-[#212121] transition-colors cursor-pointer"
                 >
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-[#212121] text-[#10B981]">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-[#212121] text-[#FF0033]">
                     <Heart className="h-5 w-5 fill-current" />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -510,7 +519,7 @@ export default function HomePage() {
             <section>
               <div className="mb-4 flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <Flame className="h-5 w-5 text-[#10B981]" />
+                  <Flame className="h-5 w-5 text-[#FF0033]" />
                   <h2 className="font-display text-xl sm:text-2xl font-bold text-white">
                     Sering Diputar
                   </h2>
@@ -558,7 +567,7 @@ export default function HomePage() {
                         }}
                         className={`group flex flex-col rounded-xl border p-3 text-left transition-colors cursor-pointer ${
                           isActive
-                            ? "border-[#10B981] bg-[#121212]"
+                            ? "border-[#FF0033] bg-[#121212]"
                             : "border-[#212121] bg-[#121212] hover:bg-[#212121]"
                         }`}
                       >
@@ -572,7 +581,7 @@ export default function HomePage() {
                               className="h-full w-full object-cover"
                             />
                           )}
-                          <span className="absolute top-2 left-2 rounded-md bg-[#030303]/85 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#10B981]">
+                          <span className="absolute top-2 left-2 rounded-md bg-[#030303]/85 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#FF0033]">
                             {count}x
                           </span>
                           <div className="absolute top-2 right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -584,7 +593,7 @@ export default function HomePage() {
                               }}
                               aria-label="Sukai"
                               className={`flex h-7 w-7 items-center justify-center rounded-full bg-[#030303]/90 cursor-pointer ${
-                                liked ? "text-[#10B981]" : "text-white"
+                                liked ? "text-[#FF0033]" : "text-white"
                               }`}
                             >
                               <Heart
@@ -612,7 +621,7 @@ export default function HomePage() {
                         </div>
                         <p
                           className={`mt-3 truncate text-sm font-semibold ${
-                            isActive ? "text-[#10B981]" : "text-white"
+                            isActive ? "text-[#FF0033]" : "text-white"
                           }`}
                         >
                           {track.title}
@@ -636,7 +645,7 @@ export default function HomePage() {
               <section>
                 <div className="mb-4 flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
-                    <Sparkles className="h-5 w-5 text-[#10B981]" />
+                    <Sparkles className="h-5 w-5 text-[#FF0033]" />
                     <div>
                       <h2 className="font-display text-xl sm:text-2xl font-bold text-white">
                         Putar Cepat
@@ -672,7 +681,7 @@ export default function HomePage() {
                 <section>
                   <div className="mb-4 flex items-center justify-between">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <Heart className="h-5 w-5 shrink-0 text-[#10B981]" />
+                      <Heart className="h-5 w-5 shrink-0 text-[#FF0033]" />
                       <div className="min-w-0">
                         <p className="text-[11px] font-semibold uppercase tracking-wider text-[#AAAAAA]">
                           Karena Kamu Suka
@@ -734,7 +743,7 @@ export default function HomePage() {
                       }
                     }}
                     placeholder="Cari judul lagu, artis, atau album..."
-                    className="w-full rounded-full border border-[#212121] bg-[#121212] py-3 pl-11 pr-24 text-sm text-white placeholder:text-[#71717A] focus:border-[#10B981] focus:outline-none"
+                    className="w-full rounded-full border border-[#212121] bg-[#121212] py-3 pl-11 pr-24 text-sm text-white placeholder:text-[#71717A] focus:border-[#FF0033] focus:outline-none"
                   />
                   {query && (
                     <button
@@ -764,7 +773,7 @@ export default function HomePage() {
                 <div className="rounded-xl border border-[#212121] bg-[#121212] overflow-hidden">
                   {loadingSuggestions && suggestions.length === 0 ? (
                     <div className="flex items-center gap-2 px-4 py-3 text-xs text-[#AAAAAA]">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#10B981]" />
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#FF0033]" />
                       <span>Mencari saran...</span>
                     </div>
                   ) : (
@@ -795,7 +804,7 @@ export default function HomePage() {
               <section className="max-w-2xl space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#AAAAAA]">
-                    <History className="h-3.5 w-3.5 text-[#10B981]" />
+                    <History className="h-3.5 w-3.5 text-[#FF0033]" />
                     <span>Riwayat Pencarian</span>
                   </div>
                   <button
@@ -862,19 +871,46 @@ export default function HomePage() {
             )}
 
             {lastSearched && (
-              <section className="space-y-4">
-                <div>
-                  <h2 className="font-display text-xl font-bold text-white">
-                    Hasil Pencarian
-                  </h2>
-                  <p className="text-xs text-[#AAAAAA] mt-0.5">
-                    Menampilkan hasil untuk &ldquo;{lastSearched}&rdquo;
-                  </p>
+              <section className="space-y-5">
+                <div className="flex flex-wrap items-center gap-2">
+                  {(
+                    [
+                      { id: "all", label: "Semua" },
+                      { id: "songs", label: "Lagu" },
+                      { id: "videos", label: "Video" },
+                    ] as const
+                  ).map((chip) => {
+                    const active = searchFilter === chip.id;
+                    return (
+                      <button
+                        key={chip.id}
+                        type="button"
+                        onClick={() => {
+                          setSearchFilter(chip.id);
+                          runSearch(lastSearched, chip.id);
+                        }}
+                        className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                          active
+                            ? "bg-white text-[#030303]"
+                            : "bg-[#121212] border border-[#212121] text-white hover:bg-[#212121]"
+                        }`}
+                      >
+                        {chip.label}
+                      </button>
+                    );
+                  })}
                 </div>
+
+                <p className="text-xs text-[#AAAAAA]">
+                  Menampilkan hasil untuk{" "}
+                  <span className="font-semibold text-white">
+                    {lastSearched}
+                  </span>
+                </p>
 
                 {isSearching && (
                   <div className="flex items-center justify-center py-12 gap-2.5 text-[#AAAAAA]">
-                    <Loader2 className="h-5 w-5 animate-spin text-[#10B981]" />
+                    <Loader2 className="h-5 w-5 animate-spin text-[#FF0033]" />
                     <span className="text-sm">Mencari lagu...</span>
                   </div>
                 )}
@@ -901,15 +937,86 @@ export default function HomePage() {
                 )}
 
                 {!isSearching && results.length > 0 && (
-                  <div className="rounded-xl border border-[#212121] bg-[#121212] p-2">
-                    {results.map((track, idx) => (
-                      <TrackRow
-                        key={track.videoId}
-                        track={track}
-                        index={idx}
-                        contextQueue={results}
-                      />
-                    ))}
+                  <div className="space-y-5">
+                    {(() => {
+                      const top = results[0];
+                      const topLiked = likedSongs.some(
+                        (t) => t.videoId === top.videoId
+                      );
+                      return (
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-[#262626] bg-[#181818] p-4 sm:p-5">
+                          <div className="flex items-center gap-4 min-w-0 flex-1">
+                            <div className="h-16 w-24 sm:h-20 sm:w-28 shrink-0 overflow-hidden rounded-lg bg-[#030303]">
+                              {top.thumbnail && (
+                                <img
+                                  src={top.thumbnail}
+                                  alt={top.title}
+                                  loading="lazy"
+                                  decoding="async"
+                                  className="h-full w-full object-cover"
+                                />
+                              )}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <h3 className="truncate font-display text-lg sm:text-xl font-bold text-white">
+                                {top.title}
+                              </h3>
+                              <p className="mt-1 truncate text-xs sm:text-sm text-[#AAAAAA]">
+                                {top.resultType === "video" ? "Video" : "Lagu"}{" "}
+                                &bull; {top.artist}
+                                {top.duration ? ` \u2022 ${top.duration}` : ""}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => playTrack(top, results)}
+                              className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs sm:text-sm font-bold text-[#030303] hover:bg-zinc-200 transition-colors cursor-pointer"
+                            >
+                              <Play className="h-4 w-4 fill-current translate-x-0.5" />
+                              <span>Putar</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openAddToPlaylist(top)}
+                              className="inline-flex items-center gap-2 rounded-full border border-[#333333] bg-[#121212] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#262626] transition-colors cursor-pointer"
+                            >
+                              <ListPlus className="h-4 w-4" />
+                              <span>Simpan</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleLike(top)}
+                              aria-label="Sukai"
+                              className={`flex h-10 w-10 items-center justify-center rounded-full border border-[#333333] bg-[#121212] hover:bg-[#262626] transition-colors cursor-pointer ${
+                                topLiked ? "text-[#FF0033]" : "text-[#AAAAAA]"
+                              }`}
+                            >
+                              <Heart
+                                className={`h-4 w-4 ${
+                                  topLiked ? "fill-current" : ""
+                                }`}
+                              />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    {results.length > 1 && (
+                      <div className="rounded-xl border border-[#212121] bg-[#121212] p-2">
+                        {results.slice(1).map((track, idx) => (
+                          <TrackRow
+                            key={track.videoId}
+                            track={track}
+                            index={idx + 1}
+                            contextQueue={results}
+                          />
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
               </section>
@@ -946,7 +1053,7 @@ export default function HomePage() {
                       onClick={() => playlistImportRef.current?.click()}
                       className="inline-flex items-center gap-1.5 rounded-full border border-[#212121] bg-[#121212] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#212121] transition-colors cursor-pointer"
                     >
-                      <Upload className="h-3.5 w-3.5 text-[#10B981]" />
+                      <Upload className="h-3.5 w-3.5 text-[#FF0033]" />
                       <span>Import</span>
                     </button>
                     <input
@@ -1000,7 +1107,7 @@ export default function HomePage() {
                     className="flex flex-col rounded-xl border border-[#212121] bg-[#121212] p-3.5 text-left hover:bg-[#212121] transition-colors cursor-pointer"
                   >
                     <div className="flex aspect-square w-full items-center justify-center rounded-lg bg-[#030303] border border-[#212121]">
-                      <Heart className="h-12 w-12 fill-[#10B981] text-[#10B981]" />
+                      <Heart className="h-12 w-12 fill-[#FF0033] text-[#FF0033]" />
                     </div>
                     <p className="mt-3 truncate font-display text-base font-bold text-white">
                       Lagu Disukai

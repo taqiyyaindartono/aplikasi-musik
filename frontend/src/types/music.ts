@@ -4,6 +4,7 @@ export interface Track {
   artist: string;
   thumbnail: string;
   duration: string;
+  resultType?: "song" | "video";
 }
 
 export interface LyricLine {

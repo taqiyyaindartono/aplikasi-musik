@@ -30,15 +30,20 @@ export async function fetchSearchSuggestions(
 
 export async function searchTracks(
   query: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  filter: "all" | "songs" | "videos" = "all"
 ): Promise<Track[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
 
-  const res = await fetch(
-    `${API_URL}/api/py/search?q=${encodeURIComponent(trimmed)}`,
-    { signal }
-  );
+  const params = new URLSearchParams({ q: trimmed });
+  if (filter !== "all") {
+    params.set("filter", filter);
+  }
+
+  const res = await fetch(`${API_URL}/api/py/search?${params.toString()}`, {
+    signal,
+  });
 
   if (!res.ok) {
     let message = `Pencarian gagal (${res.status})`;

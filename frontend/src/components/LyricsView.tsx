@@ -160,7 +160,7 @@ export function LyricsView({ isExpanded, onToggleExpand }: LyricsViewProps) {
     <div className="flex h-full flex-col bg-[#121212] rounded-xl border border-[#212121] overflow-hidden">
       <div className="flex items-center justify-between px-4 py-3 border-b border-[#212121]">
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#AAAAAA]">
-          <Mic2 className="h-3.5 w-3.5 text-[#10B981]" />
+          <Mic2 className="h-3.5 w-3.5 text-[#FF0033]" />
           <span>
             {lyrics?.synced
               ? "Lirik Tersinkronisasi"
@@ -177,7 +177,7 @@ export function LyricsView({ isExpanded, onToggleExpand }: LyricsViewProps) {
               onClick={handleResync}
               className="inline-flex items-center gap-1.5 rounded-full bg-[#212121] px-3 py-1 text-xs font-medium text-white hover:bg-[#2a2a2a] transition-colors cursor-pointer"
             >
-              <RefreshCw className="h-3 w-3 text-[#10B981]" />
+              <RefreshCw className="h-3 w-3 text-[#FF0033]" />
               <span>Sinkronkan</span>
             </button>
           )}
@@ -199,13 +199,13 @@ export function LyricsView({ isExpanded, onToggleExpand }: LyricsViewProps) {
 
       {loading ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 text-[#AAAAAA]">
-          <Loader2 className="h-6 w-6 animate-spin text-[#10B981]" />
+          <Loader2 className="h-6 w-6 animate-spin text-[#FF0033]" />
           <p className="text-sm">Memuat lirik...</p>
         </div>
       ) : lyrics?.instrumental ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center px-6 text-[#AAAAAA]">
           <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#212121]">
-            <Music2 className="h-6 w-6 text-[#10B981]" />
+            <Music2 className="h-6 w-6 text-[#FF0033]" />
           </div>
           <p className="font-display text-base font-semibold text-white">
             Lagu Instrumental

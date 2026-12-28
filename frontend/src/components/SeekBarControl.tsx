@@ -18,14 +18,14 @@ export function SeekBarControl({ variant = "full" }: SeekBarControlProps) {
 
   const rangeStyle = {
     "--range-progress": `${pct}%`,
-    "--range-color": "#10b981",
+    "--range-color": "#ff0033",
   } as CSSProperties;
 
   if (variant === "line") {
     return (
       <div className="h-[2.5px] w-full bg-[#242424]">
         <div
-          className="h-full bg-[#10B981]"
+          className="h-full bg-[#FF0033]"
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -35,7 +35,7 @@ export function SeekBarControl({ variant = "full" }: SeekBarControlProps) {
   if (variant === "compact") {
     return (
       <div className="hidden md:flex w-full items-center gap-2.5">
-        <span className="w-10 text-right font-mono text-[11px] font-medium tabular-nums text-[#10B981]">
+        <span className="w-10 text-right font-mono text-[11px] font-medium tabular-nums text-white">
           {formatTime(currentTime)}
         </span>
         <input
@@ -70,7 +70,7 @@ export function SeekBarControl({ variant = "full" }: SeekBarControlProps) {
         className="vocastream-range w-full"
       />
       <div className="mt-1.5 flex justify-between font-mono text-xs tabular-nums">
-        <span className="font-medium text-[#10B981]">
+        <span className="font-medium text-white">
           {formatTime(currentTime)}
         </span>
         <span className="text-[#71717A]">{formatTime(duration)}</span>

@@ -50,7 +50,7 @@ export function AppNavigation() {
             onClick={() => setActiveTab("home")}
             className="flex items-center gap-2.5 cursor-pointer focus:outline-none"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#10B981] text-[#030303]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FF0033] text-white">
               <AudioLines className="h-5 w-5 stroke-[2.4]" />
             </div>
             <span className="font-display text-xl font-bold tracking-tight text-white">
@@ -85,21 +85,15 @@ export function AppNavigation() {
           })}
         </nav>
 
-        <div className="mt-6 flex min-h-0 flex-1 flex-col border-t border-[#212121] px-3 pt-4">
-          <div className="mb-2 flex items-center justify-between px-2.5">
-            <span className="text-[11px] font-semibold uppercase tracking-widest text-[#AAAAAA]">
-              Koleksi
-            </span>
-            <button
-              type="button"
-              onClick={() => openCreatePlaylist()}
-              title="Buat Playlist Baru"
-              aria-label="Buat Playlist Baru"
-              className="flex h-6 w-6 items-center justify-center rounded-full text-[#AAAAAA] hover:bg-[#212121] hover:text-white transition-colors cursor-pointer"
-            >
-              <Plus className="h-4 w-4" />
-            </button>
-          </div>
+        <div className="mt-5 flex min-h-0 flex-1 flex-col border-t border-[#212121] px-3 pt-4">
+          <button
+            type="button"
+            onClick={() => openCreatePlaylist()}
+            className="mb-4 flex w-full items-center justify-center gap-2 rounded-full bg-[#212121] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2c2c2c] transition-colors cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Playlist baru</span>
+          </button>
 
           <div className="lyrics-scroll flex-1 overflow-y-auto space-y-1 pr-1">
             <button
@@ -111,7 +105,7 @@ export function AppNavigation() {
                   : "text-[#AAAAAA] hover:bg-[#121212] hover:text-white"
               }`}
             >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[#212121] text-[#10B981]">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[#212121] text-[#FF0033]">
                 <Heart className="h-4 w-4 fill-current" />
               </div>
               <div className="min-w-0 flex-1">
@@ -205,7 +199,7 @@ export function AppNavigation() {
                 }`}
               >
                 <Icon
-                  className={`h-5 w-5 ${isActive ? "text-[#10B981]" : ""}`}
+                  className={`h-5 w-5 ${isActive ? "text-[#FF0033]" : ""}`}
                 />
                 <span className="text-[10px] font-semibold tracking-wide">
                   {item.label}

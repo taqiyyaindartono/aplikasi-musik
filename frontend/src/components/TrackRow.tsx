@@ -80,12 +80,12 @@ function TrackRowComponent({
         <div className="hidden sm:flex w-6 shrink-0 items-center justify-center font-mono text-xs text-[#AAAAAA]">
           {isPlayingThis ? (
             <span className="flex items-end gap-[2px] h-3.5">
-              <span className="w-[2.5px] bg-[#10B981] rounded-full animate-eq-1" />
-              <span className="w-[2.5px] bg-[#10B981] rounded-full animate-eq-2" />
-              <span className="w-[2.5px] bg-[#10B981] rounded-full animate-eq-3" />
+              <span className="w-[2.5px] bg-[#FF0033] rounded-full animate-eq-1" />
+              <span className="w-[2.5px] bg-[#FF0033] rounded-full animate-eq-2" />
+              <span className="w-[2.5px] bg-[#FF0033] rounded-full animate-eq-3" />
             </span>
           ) : (
-            <span className={isActive ? "text-[#10B981] font-semibold" : ""}>
+            <span className={isActive ? "text-[#FF0033] font-semibold" : ""}>
               {index + 1}
             </span>
           )}
@@ -122,7 +122,7 @@ function TrackRowComponent({
       <div className="min-w-0 flex-1 pr-1">
         <p
           className={`truncate text-sm font-medium leading-snug ${
-            isActive ? "text-[#10B981]" : "text-white"
+            isActive ? "text-[#FF0033]" : "text-white"
           }`}
         >
           {track.title}
@@ -141,7 +141,7 @@ function TrackRowComponent({
           aria-label={isLiked ? "Hapus dari Lagu Disukai" : "Sukai lagu"}
           className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors cursor-pointer ${
             isLiked
-              ? "text-[#10B981] hover:bg-[#121212]"
+              ? "text-[#FF0033] hover:bg-[#121212]"
               : "text-[#AAAAAA] hover:bg-[#121212] hover:text-white"
           }`}
         >
@@ -169,7 +169,7 @@ function TrackRowComponent({
           className="hidden sm:flex h-8 w-8 items-center justify-center rounded-full text-[#AAAAAA] opacity-0 group-hover:opacity-100 hover:bg-[#121212] hover:text-white transition-opacity cursor-pointer"
         >
           {justQueued ? (
-            <Check className="h-4 w-4 text-[#10B981]" />
+            <Check className="h-4 w-4 text-[#FF0033]" />
           ) : (
             <ListPlus className="h-4 w-4" />
           )}

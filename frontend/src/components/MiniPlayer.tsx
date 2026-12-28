@@ -124,7 +124,7 @@ export function MiniPlayer() {
             aria-label={isLiked ? "Hapus dari Lagu Disukai" : "Sukai lagu"}
             className={`hidden sm:flex h-9 w-9 items-center justify-center rounded-full transition-colors cursor-pointer ${
               isLiked
-                ? "text-[#10B981] hover:bg-[#212121]"
+                ? "text-[#FF0033] hover:bg-[#212121]"
                 : "text-[#AAAAAA] hover:bg-[#212121] hover:text-white"
             }`}
           >
@@ -140,7 +140,7 @@ export function MiniPlayer() {
           >
             <ListMusic className="h-4 w-4" />
             {queue.length > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#10B981] px-1 text-[10px] font-bold text-[#030303]">
+              <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#FF0033] px-1 text-[10px] font-bold text-white">
                 {queue.length}
               </span>
             )}
@@ -152,7 +152,7 @@ export function MiniPlayer() {
               onClick={toggleMute}
               aria-label={isMuted ? "Unmute" : "Mute"}
               className={`flex h-8 w-8 items-center justify-center rounded-full hover:bg-[#212121] transition-colors cursor-pointer ${
-                isMuted || volume === 0 ? "text-[#71717A]" : "text-[#38BDF8]"
+                isMuted || volume === 0 ? "text-[#71717A]" : "text-white"
               }`}
             >
               {isMuted || volume === 0 ? (
@@ -171,13 +171,13 @@ export function MiniPlayer() {
               style={
                 {
                   "--range-progress": `${Math.round((isMuted ? 0 : volume) * 100)}%`,
-                  "--range-color": "#38bdf8",
+                  "--range-color": "#e4e4e7",
                 } as CSSProperties
               }
               aria-label="Volume"
               className="vocastream-range w-24"
             />
-            <span className="w-8 font-mono text-[11px] tabular-nums text-[#38BDF8]">
+            <span className="w-8 font-mono text-[11px] tabular-nums text-[#AAAAAA]">
               {Math.round((isMuted ? 0 : volume) * 100)}%
             </span>
           </div>
