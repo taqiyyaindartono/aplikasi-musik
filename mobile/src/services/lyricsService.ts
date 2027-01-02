@@ -98,7 +98,11 @@ function cleanTrackTitle(title: string): string {
 }
 
 function cleanPrimaryArtist(artist: string): string {
-  return artist.split(/,|&|feat\.|ft\./i)[0].trim();
+  return artist
+    .replace(/\s*-\s*topic$/i, "")
+    .replace(/vevo$/i, "")
+    .split(/,|&|feat\.|ft\.|x\s/i)[0]
+    .trim();
 }
 
 function toLyricsResult(record: LrcLibRecord): LyricsResult {
@@ -133,9 +137,14 @@ export async function fetchLyrics(
     instrumental: false,
   };
 
+  let fallbackPlain: LyricsResult | null = null;
+
   try {
+    const cleanArtist = cleanPrimaryArtist(artistName);
+    const cleanTitle = cleanTrackTitle(trackName);
+
     const params = new URLSearchParams({
-      artist_name: artistName,
+      artist_name: cleanArtist || artistName,
       track_name: trackName,
     });
     if (
@@ -154,36 +163,58 @@ export async function fetchLyrics(
     if (res.ok) {
       const data: LrcLibRecord = await res.json();
       const parsed = toLyricsResult(data);
-      if (parsed.synced || parsed.plain || parsed.instrumental) {
+      if (parsed.synced || parsed.instrumental) {
         memoryCache.set(videoId, parsed);
         await writePersistentCache(videoId, parsed);
         return parsed;
       }
+      if (parsed.plain) {
+        fallbackPlain = parsed;
+      }
     }
 
-    const searchParams = new URLSearchParams({
-      artist_name: cleanPrimaryArtist(artistName),
-      track_name: cleanTrackTitle(trackName),
-    });
-    const searchRes = await fetch(
-      `https://lrclib.net/api/search?${searchParams.toString()}`,
-      { headers: LRCLIB_HEADERS, signal }
-    );
+    const searchQueries = [
+      new URLSearchParams({
+        artist_name: cleanArtist,
+        track_name: cleanTitle,
+      }).toString(),
+      new URLSearchParams({
+        q: `${cleanTitle} ${cleanArtist}`.trim(),
+      }).toString(),
+    ];
 
-    if (searchRes.ok) {
-      const list: LrcLibRecord[] = await searchRes.json();
-      if (Array.isArray(list) && list.length > 0) {
-        const best =
-          list.find((item) => Boolean(item.syncedLyrics)) ||
-          list.find((item) => Boolean(item.plainLyrics)) ||
-          list[0];
-        const parsed = toLyricsResult(best);
-        if (parsed.synced || parsed.plain || parsed.instrumental) {
-          memoryCache.set(videoId, parsed);
-          await writePersistentCache(videoId, parsed);
-          return parsed;
+    for (const qs of searchQueries) {
+      const searchRes = await fetch(`https://lrclib.net/api/search?${qs}`, {
+        headers: LRCLIB_HEADERS,
+        signal,
+      });
+
+      if (searchRes.ok) {
+        const list: LrcLibRecord[] = await searchRes.json();
+        if (Array.isArray(list) && list.length > 0) {
+          const syncedItem = list.find((item) => Boolean(item.syncedLyrics));
+          if (syncedItem) {
+            const parsed = toLyricsResult(syncedItem);
+            if (parsed.synced) {
+              memoryCache.set(videoId, parsed);
+              await writePersistentCache(videoId, parsed);
+              return parsed;
+            }
+          }
+          if (!fallbackPlain) {
+            const plainItem = list.find((item) => Boolean(item.plainLyrics));
+            if (plainItem) {
+              fallbackPlain = toLyricsResult(plainItem);
+            }
+          }
         }
       }
+    }
+
+    if (fallbackPlain) {
+      memoryCache.set(videoId, fallbackPlain);
+      await writePersistentCache(videoId, fallbackPlain);
+      return fallbackPlain;
     }
 
     const ytFallback = await getYtMusicLyrics(videoId, signal);
@@ -204,6 +235,5 @@ export async function fetchLyrics(
     }
   }
 
-  memoryCache.set(videoId, emptyResult);
   return emptyResult;
 }
