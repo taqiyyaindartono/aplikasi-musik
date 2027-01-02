@@ -1,5 +1,7 @@
 import React, { useState } from "react";
 import {
+  ActivityIndicator,
+  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -19,6 +21,10 @@ import appConfig from "../../app.json";
 
 const APP_VERSION = appConfig.expo.version;
 const APP_BUILD = appConfig.expo.android?.versionCode ?? 1;
+const GITHUB_LATEST_API =
+  "https://api.github.com/repos/taqiyyaindartono/aplikasi-musik/releases/latest";
+const APK_DOWNLOAD_URL =
+  "https://github.com/taqiyyaindartono/aplikasi-musik/releases/latest/download/TqMusic.apk";
 
 interface SettingsModalProps {
   visible: boolean;
@@ -40,6 +46,50 @@ export function SettingsModal({
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(
     null
   );
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<{
+    hasUpdate: boolean;
+    label: string;
+  } | null>(null);
+
+  const handleCheckUpdate = async () => {
+    setCheckingUpdate(true);
+    setUpdateInfo(null);
+    try {
+      const res = await fetch(GITHUB_LATEST_API, {
+        headers: { Accept: "application/vnd.github+json" },
+      });
+      if (!res.ok) throw new Error("Gagal menghubungi GitHub Releases.");
+      const data = await res.json();
+      const releaseName = String(data?.name || "");
+      const buildMatch = releaseName.match(/Build\s+(\d+)/i);
+      const remoteBuild = buildMatch ? parseInt(buildMatch[1], 10) : 0;
+      const versionMatch = releaseName.match(/v(\d+\.\d+\.\d+)/i);
+      const remoteVersion = versionMatch ? versionMatch[1] : "";
+
+      if (
+        (remoteBuild > APP_BUILD) ||
+        (remoteVersion && remoteVersion !== APP_VERSION && remoteBuild >= APP_BUILD)
+      ) {
+        setUpdateInfo({
+          hasUpdate: true,
+          label: `Versi baru tersedia: ${releaseName}`,
+        });
+      } else {
+        setUpdateInfo({
+          hasUpdate: false,
+          label: `Aplikasi sudah versi terbaru (v${APP_VERSION} Build ${APP_BUILD}).`,
+        });
+      }
+    } catch {
+      setUpdateInfo({
+        hasUpdate: false,
+        label: "Gagal mengecek pembaruan. Periksa koneksi internet.",
+      });
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   const totalPlays = Object.values(library.playCounts).reduce(
     (sum, item) => sum + item.count,
@@ -161,6 +211,53 @@ export function SettingsModal({
                 <Text style={styles.secondaryBtnText}>Impor (Merge)</Text>
               </Pressable>
             </View>
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Pembaruan Aplikasi</Text>
+            <Text style={styles.cardSub}>
+              Cek rilis terbaru TqMusic langsung dari GitHub Releases tanpa
+              perlu uninstall versi lama.
+            </Text>
+            <View style={styles.btnRow}>
+              <Pressable
+                onPress={() => void handleCheckUpdate()}
+                disabled={checkingUpdate}
+                style={styles.secondaryBtn}
+              >
+                {checkingUpdate ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Ionicons name="sync-outline" size={16} color="#FFFFFF" />
+                )}
+                <Text style={styles.secondaryBtnText}>
+                  {checkingUpdate ? "Mengecek..." : "Cek Pembaruan"}
+                </Text>
+              </Pressable>
+              {updateInfo?.hasUpdate && (
+                <Pressable
+                  onPress={() => void Linking.openURL(APK_DOWNLOAD_URL)}
+                  style={styles.primaryBtn}
+                >
+                  <Ionicons
+                    name="download-outline"
+                    size={16}
+                    color="#030303"
+                  />
+                  <Text style={styles.primaryBtnText}>Unduh Update</Text>
+                </Pressable>
+              )}
+            </View>
+            {updateInfo && (
+              <Text
+                style={[
+                  styles.cardSub,
+                  updateInfo.hasUpdate && { color: "#FFFFFF", fontWeight: "600" },
+                ]}
+              >
+                {updateInfo.label}
+              </Text>
+            )}
           </View>
 
           <View style={styles.card}>

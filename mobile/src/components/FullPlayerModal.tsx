@@ -1,10 +1,9 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
   FlatList,
   Image,
-  LayoutAnimation,
   Linking,
   Modal,
   PanResponder,
@@ -14,7 +13,7 @@ import {
   StyleSheet,
   Switch,
   Text,
-  UIManager,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -23,15 +22,11 @@ import { RepeatOption, TrackItem } from "../types/music";
 import { SeekBar } from "./SeekBar";
 import { LyricsTabView } from "./LyricsTabView";
 
-if (
-  Platform.OS === "android" &&
-  UIManager.setLayoutAnimationEnabledExperimental
-) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
-
-type SheetMode = "collapsed" | "split" | "expanded";
+type SheetSnap = "collapsed" | "split" | "expanded";
 type SheetTab = "upnext" | "lyrics";
+
+const COLLAPSED_PEEK_HEIGHT = 64;
+const MINI_HEADER_HEIGHT = 64;
 
 interface FullPlayerModalProps {
   visible: boolean;
@@ -39,7 +34,6 @@ interface FullPlayerModalProps {
   queueSource: string;
   queue: TrackItem[];
   activeIndex: number;
-  relatedTracks: TrackItem[];
   isLiked: boolean;
   isPlaying: boolean;
   isBuffering: boolean;
@@ -58,7 +52,7 @@ interface FullPlayerModalProps {
   onCycleRepeat: () => void;
   onPlayQueueIndex: (index: number) => void;
   onRemoveQueueIndex: (index: number) => void;
-  onPlayRelated: (track: TrackItem) => void;
+  onPressArtist: (artist: string) => void;
 }
 
 export function FullPlayerModal({
@@ -67,7 +61,6 @@ export function FullPlayerModal({
   queueSource,
   queue,
   activeIndex,
-  relatedTracks,
   isLiked,
   isPlaying,
   isBuffering,
@@ -86,25 +79,137 @@ export function FullPlayerModal({
   onCycleRepeat,
   onPlayQueueIndex,
   onRemoveQueueIndex,
-  onPlayRelated,
+  onPressArtist,
 }: FullPlayerModalProps) {
-  const [sheetMode, setSheetMode] = useState<SheetMode>("collapsed");
+  const { height: windowHeight } = useWindowDimensions();
+  const sheetHeight = Math.max(420, windowHeight - MINI_HEADER_HEIGHT - 36);
+  const collapsedY = Math.max(0, sheetHeight - COLLAPSED_PEEK_HEIGHT);
+  const splitY = Math.round(sheetHeight * 0.44);
+  const expandedY = 0;
+
+  const [sheetSnap, setSheetSnap] = useState<SheetSnap>("collapsed");
   const [sheetTab, setSheetTab] = useState<SheetTab>("upnext");
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const sheetModeRef = useRef<SheetMode>("collapsed");
-  sheetModeRef.current = sheetMode;
-
-  const sheetDragY = useRef(new Animated.Value(0)).current;
-  const bottomBarDragY = useRef(new Animated.Value(0)).current;
+  const sheetY = useRef(new Animated.Value(collapsedY)).current;
+  const currentYRef = useRef(collapsedY);
+  const dragStartYRef = useRef(collapsedY);
+  const snapPointsRef = useRef({ expandedY, splitY, collapsedY });
+  snapPointsRef.current = { expandedY, splitY, collapsedY };
 
   const mixLabel = queueSource || `Mix ${track.title}`;
 
-  const transitionSheetMode = (nextMode: SheetMode) => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    sheetModeRef.current = nextMode;
-    setSheetMode(nextMode);
-  };
+  useEffect(() => {
+    const id = sheetY.addListener(({ value }) => {
+      currentYRef.current = value;
+    });
+    return () => sheetY.removeListener(id);
+  }, [sheetY]);
+
+  useEffect(() => {
+    const target =
+      sheetSnap === "expanded"
+        ? expandedY
+        : sheetSnap === "split"
+          ? splitY
+          : collapsedY;
+    sheetY.setValue(target);
+    currentYRef.current = target;
+  }, [sheetHeight]);
+
+  const animateToSnap = useCallback(
+    (nextSnap: SheetSnap) => {
+      const pts = snapPointsRef.current;
+      const target =
+        nextSnap === "expanded"
+          ? pts.expandedY
+          : nextSnap === "split"
+            ? pts.splitY
+            : pts.collapsedY;
+      setSheetSnap(nextSnap);
+      Animated.spring(sheetY, {
+        toValue: target,
+        useNativeDriver: true,
+        damping: 24,
+        stiffness: 240,
+        mass: 0.75,
+      }).start();
+    },
+    [sheetY]
+  );
+
+  const openSheet = useCallback(
+    (tab: SheetTab, snap: SheetSnap = "split") => {
+      setSheetTab(tab);
+      animateToSnap(snap);
+    },
+    [animateToSnap]
+  );
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
+        onMoveShouldSetPanResponderCapture: (_, gesture) =>
+          Math.abs(gesture.dy) > 8 &&
+          Math.abs(gesture.dy) > Math.abs(gesture.dx),
+        onMoveShouldSetPanResponder: (_, gesture) =>
+          Math.abs(gesture.dy) > 8 &&
+          Math.abs(gesture.dy) > Math.abs(gesture.dx),
+        onPanResponderGrant: () => {
+          sheetY.stopAnimation((val) => {
+            dragStartYRef.current = val;
+            currentYRef.current = val;
+          });
+        },
+        onPanResponderMove: (_, gesture) => {
+          const pts = snapPointsRef.current;
+          const next = Math.max(
+            pts.expandedY,
+            Math.min(pts.collapsedY, dragStartYRef.current + gesture.dy)
+          );
+          sheetY.setValue(next);
+        },
+        onPanResponderRelease: (_, gesture) => {
+          const pts = snapPointsRef.current;
+          const projected = currentYRef.current + gesture.vy * 140;
+
+          if (gesture.vy < -0.75) {
+            if (dragStartYRef.current > pts.splitY + 20) {
+              animateToSnap("split");
+            } else {
+              animateToSnap("expanded");
+            }
+            return;
+          }
+
+          if (gesture.vy > 0.75) {
+            if (dragStartYRef.current < pts.splitY - 20) {
+              animateToSnap("split");
+            } else {
+              animateToSnap("collapsed");
+            }
+            return;
+          }
+
+          const dExpanded = Math.abs(projected - pts.expandedY);
+          const dSplit = Math.abs(projected - pts.splitY);
+          const dCollapsed = Math.abs(projected - pts.collapsedY);
+
+          if (dExpanded <= dSplit && dExpanded <= dCollapsed) {
+            animateToSnap("expanded");
+          } else if (dSplit <= dCollapsed) {
+            animateToSnap("split");
+          } else {
+            animateToSnap("collapsed");
+          }
+        },
+        onPanResponderTerminate: () => {
+          animateToSnap(sheetSnap);
+        },
+      }),
+    [sheetY, animateToSnap, sheetSnap]
+  );
 
   const openBluetoothSettings = async () => {
     try {
@@ -118,339 +223,37 @@ export function FullPlayerModal({
     }
   };
 
-  const openSheet = (tab: SheetTab, mode: SheetMode = "split") => {
-    setSheetTab(tab);
-    transitionSheetMode(mode);
-  };
-
-  const sheetPanResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => false,
-        onMoveShouldSetPanResponderCapture: (_, gesture) =>
-          Math.abs(gesture.dy) > 10 &&
-          Math.abs(gesture.dy) > Math.abs(gesture.dx),
-        onMoveShouldSetPanResponder: (_, gesture) =>
-          Math.abs(gesture.dy) > 10 &&
-          Math.abs(gesture.dy) > Math.abs(gesture.dx),
-        onPanResponderMove: (_, gesture) => {
-          const clamped = Math.max(-140, Math.min(240, gesture.dy));
-          sheetDragY.setValue(clamped);
-        },
-        onPanResponderRelease: (_, gesture) => {
-          const current = sheetModeRef.current;
-          const { dy, vy } = gesture;
-
-          if (current === "split") {
-            if (dy < -45 || vy < -0.45) {
-              sheetDragY.setValue(0);
-              transitionSheetMode("expanded");
-              return;
-            }
-            if (dy > 45 || vy > 0.45) {
-              sheetDragY.setValue(0);
-              transitionSheetMode("collapsed");
-              return;
-            }
-          } else if (current === "expanded") {
-            if (dy > 140 || vy > 0.9) {
-              sheetDragY.setValue(0);
-              transitionSheetMode("collapsed");
-              return;
-            }
-            if (dy > 45 || vy > 0.4) {
-              sheetDragY.setValue(0);
-              transitionSheetMode("split");
-              return;
-            }
-          }
-
-          Animated.spring(sheetDragY, {
-            toValue: 0,
-            useNativeDriver: true,
-            bounciness: 6,
-          }).start();
-        },
-        onPanResponderTerminate: () => {
-          Animated.spring(sheetDragY, {
-            toValue: 0,
-            useNativeDriver: true,
-          }).start();
-        },
-      }),
-    [sheetDragY]
-  );
-
-  const collapsedPanResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => false,
-        onMoveShouldSetPanResponderCapture: (_, gesture) =>
-          gesture.dy < -10 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
-        onMoveShouldSetPanResponder: (_, gesture) =>
-          gesture.dy < -10 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
-        onPanResponderMove: (_, gesture) => {
-          const clamped = Math.max(-120, Math.min(0, gesture.dy));
-          bottomBarDragY.setValue(clamped);
-        },
-        onPanResponderRelease: (_, gesture) => {
-          const { dy, vy } = gesture;
-          bottomBarDragY.setValue(0);
-          if (dy < -110 || vy < -0.9) {
-            openSheet("upnext", "expanded");
-            return;
-          }
-          if (dy < -30 || vy < -0.35) {
-            openSheet("upnext", "split");
-            return;
-          }
-          Animated.spring(bottomBarDragY, {
-            toValue: 0,
-            useNativeDriver: true,
-          }).start();
-        },
-        onPanResponderTerminate: () => {
-          Animated.spring(bottomBarDragY, {
-            toValue: 0,
-            useNativeDriver: true,
-          }).start();
-        },
-      }),
-    [bottomBarDragY]
-  );
-
   const handleRequestClose = () => {
     if (menuOpen) {
       setMenuOpen(false);
       return;
     }
-    if (sheetMode !== "collapsed") {
-      transitionSheetMode("collapsed");
+    if (sheetSnap !== "collapsed") {
+      animateToSnap("collapsed");
       return;
     }
     onClose();
   };
 
-  const renderControls = (compact = false) => (
-    <View style={[styles.controls, compact && styles.controlsCompact]}>
-      <Pressable onPress={onShuffle} hitSlop={12} style={styles.smallBtn}>
-        <Ionicons name="shuffle" size={22} color="#FFFFFF" />
-      </Pressable>
+  const expandedHeaderOpacity = sheetY.interpolate({
+    inputRange: [expandedY, Math.max(1, splitY * 0.45)],
+    outputRange: [1, 0],
+    extrapolate: "clamp",
+  });
 
-      <Pressable onPress={onPrevious} hitSlop={12} style={styles.medBtn}>
-        <Ionicons name="play-skip-back" size={28} color="#FFFFFF" />
-      </Pressable>
+  const mainPlayerOpacity = sheetY.interpolate({
+    inputRange: [expandedY, Math.max(1, splitY * 0.55)],
+    outputRange: [0.15, 1],
+    extrapolate: "clamp",
+  });
 
-      <Pressable
-        onPress={onTogglePlay}
-        style={[styles.primaryBtn, compact && styles.primaryBtnCompact]}
-      >
-        {isBuffering ? (
-          <ActivityIndicator size="large" color="#030303" />
-        ) : (
-          <Ionicons
-            name={isPlaying ? "pause" : "play"}
-            size={compact ? 28 : 32}
-            color="#030303"
-          />
-        )}
-      </Pressable>
+  const artworkScale = sheetY.interpolate({
+    inputRange: [expandedY, splitY, collapsedY],
+    outputRange: [0.85, 0.92, 1],
+    extrapolate: "clamp",
+  });
 
-      <Pressable onPress={onNext} hitSlop={12} style={styles.medBtn}>
-        <Ionicons name="play-skip-forward" size={28} color="#FFFFFF" />
-      </Pressable>
-
-      <Pressable onPress={onCycleRepeat} hitSlop={12} style={styles.smallBtn}>
-        <Ionicons
-          name="repeat"
-          size={22}
-          color={repeatMode !== "off" ? "#FF0033" : "#FFFFFF"}
-        />
-        {repeatMode === "one" && <Text style={styles.repeatOneBadge}>1</Text>}
-      </Pressable>
-    </View>
-  );
-
-  const renderSheetContent = () => (
-    <Animated.View
-      style={[
-        styles.sheetContainer,
-        { transform: [{ translateY: sheetDragY }] },
-      ]}
-    >
-      <View {...sheetPanResponder.panHandlers}>
-        <Pressable
-          onPress={() =>
-            transitionSheetMode(sheetMode === "expanded" ? "split" : "expanded")
-          }
-          style={styles.sheetHandleArea}
-        >
-          <View style={styles.handlePill} />
-        </Pressable>
-
-        <View style={styles.sheetTopHeader}>
-          <Text numberOfLines={1} style={styles.sheetMixTitle}>
-            {sheetTab === "lyrics" ? "Lirik" : mixLabel}
-          </Text>
-
-          <View style={styles.sheetTopActions}>
-            {sheetTab === "upnext" && (
-              <Pressable
-                onPress={onOpenSavePlaylist}
-                hitSlop={10}
-                style={styles.sheetActionIcon}
-              >
-                <Ionicons name="list-outline" size={22} color="#FFFFFF" />
-              </Pressable>
-            )}
-            <Pressable
-              onPress={() =>
-                transitionSheetMode(
-                  sheetMode === "expanded" ? "split" : "expanded"
-                )
-              }
-              hitSlop={10}
-              style={styles.sheetActionIcon}
-            >
-              <Ionicons
-                name={
-                  sheetMode === "expanded"
-                    ? "contract-outline"
-                    : "expand-outline"
-                }
-                size={19}
-                color="#AAAAAA"
-              />
-            </Pressable>
-            <Pressable
-              onPress={() => transitionSheetMode("collapsed")}
-              hitSlop={10}
-              style={styles.sheetActionIcon}
-            >
-              <Ionicons name="close" size={22} color="#FFFFFF" />
-            </Pressable>
-          </View>
-        </View>
-      </View>
-
-      <View style={styles.sheetChipRow}>
-        {(
-          [
-            { id: "upnext", label: "Berikutnya" },
-            { id: "lyrics", label: "Lirik" },
-          ] as const
-        ).map((tab) => {
-          const selected = sheetTab === tab.id;
-          return (
-            <Pressable
-              key={tab.id}
-              onPress={() => setSheetTab(tab.id)}
-              style={[styles.sheetChip, selected && styles.sheetChipActive]}
-            >
-              <Text
-                style={[
-                  styles.sheetChipText,
-                  selected && styles.sheetChipTextActive,
-                ]}
-              >
-                {tab.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-
-        {sheetTab === "upnext" && (
-          <View style={styles.autoPlayInline}>
-            <Text style={styles.autoPlayInlineLabel}>Otomatis</Text>
-            <Switch
-              value={autoPlay}
-              onValueChange={onToggleAutoPlay}
-              trackColor={{ false: "#212121", true: "#FF0033" }}
-              thumbColor="#FFFFFF"
-            />
-          </View>
-        )}
-      </View>
-
-      {sheetTab === "upnext" && (
-        <FlatList
-          data={queue}
-          keyExtractor={(item, idx) => `${item.videoId}-${idx}`}
-          contentContainerStyle={styles.queueListContent}
-          renderItem={({ item, index }) => {
-            const isCurrent = index === activeIndex;
-            return (
-              <Pressable
-                onPress={() => onPlayQueueIndex(index)}
-                style={[styles.queueRow, isCurrent && styles.queueRowActive]}
-              >
-                <View style={styles.queueThumbWrap}>
-                  {item.thumbnail ? (
-                    <Image
-                      source={{ uri: item.thumbnail }}
-                      style={styles.queueThumb}
-                    />
-                  ) : (
-                    <View style={styles.queueThumbFallback}>
-                      <Ionicons
-                        name="musical-note"
-                        size={18}
-                        color="#AAAAAA"
-                      />
-                    </View>
-                  )}
-                  {isCurrent && (
-                    <View style={styles.playingBadge}>
-                      <Ionicons name="stats-chart" size={11} color="#FFFFFF" />
-                    </View>
-                  )}
-                </View>
-
-                <View style={styles.queueMeta}>
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      styles.queueTitle,
-                      isCurrent && styles.queueTitleActive,
-                    ]}
-                  >
-                    {item.title}
-                  </Text>
-                  <Text numberOfLines={1} style={styles.queueArtist}>
-                    {item.artist}
-                    {item.duration ? ` • ${item.duration}` : ""}
-                  </Text>
-                </View>
-
-                {!isCurrent ? (
-                  <Pressable
-                    onPress={() => onRemoveQueueIndex(index)}
-                    hitSlop={10}
-                    style={styles.removeBtn}
-                  >
-                    <Ionicons name="close" size={18} color="#71717A" />
-                  </Pressable>
-                ) : (
-                  <View style={styles.removeBtn}>
-                    <Ionicons name="volume-medium" size={18} color="#FF0033" />
-                  </View>
-                )}
-              </Pressable>
-            );
-          }}
-        />
-      )}
-
-      {sheetTab === "lyrics" && (
-        <LyricsTabView
-          videoId={track.videoId}
-          title={track.title}
-          artist={track.artist}
-          onSeek={onSeek}
-        />
-      )}
-    </Animated.View>
-  );
+  const isSheetOpen = sheetSnap !== "collapsed";
 
   return (
     <Modal
@@ -460,10 +263,44 @@ export function FullPlayerModal({
       onRequestClose={handleRequestClose}
     >
       <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
-        {sheetMode === "expanded" ? (
-          <View style={styles.expandedMiniHeader}>
+        <View style={styles.topBarSlot}>
+          <View style={styles.header}>
             <Pressable
-              onPress={() => transitionSheetMode("collapsed")}
+              onPress={handleRequestClose}
+              hitSlop={10}
+              style={styles.iconBtn}
+            >
+              <Ionicons name="chevron-down" size={24} color="#FFFFFF" />
+            </Pressable>
+
+            <View style={styles.headerSpacer} />
+
+            <Pressable
+              onPress={() => void openBluetoothSettings()}
+              hitSlop={10}
+              style={styles.iconBtn}
+            >
+              <Ionicons name="bluetooth" size={20} color="#FFFFFF" />
+            </Pressable>
+
+            <Pressable
+              onPress={() => setMenuOpen((prev) => !prev)}
+              hitSlop={10}
+              style={styles.iconBtn}
+            >
+              <Ionicons name="ellipsis-vertical" size={20} color="#FFFFFF" />
+            </Pressable>
+          </View>
+
+          <Animated.View
+            pointerEvents={sheetSnap === "expanded" ? "auto" : "none"}
+            style={[
+              styles.expandedMiniHeaderOverlay,
+              { opacity: expandedHeaderOpacity },
+            ]}
+          >
+            <Pressable
+              onPress={() => animateToSnap("collapsed")}
               hitSlop={10}
               style={styles.iconBtn}
             >
@@ -471,7 +308,7 @@ export function FullPlayerModal({
             </Pressable>
 
             <Pressable
-              onPress={() => transitionSheetMode("collapsed")}
+              onPress={() => animateToSnap("collapsed")}
               style={styles.expandedTrackTap}
             >
               {track.thumbnail ? (
@@ -509,36 +346,8 @@ export function FullPlayerModal({
                 />
               )}
             </Pressable>
-          </View>
-        ) : (
-          <View style={styles.header}>
-            <Pressable
-              onPress={handleRequestClose}
-              hitSlop={10}
-              style={styles.iconBtn}
-            >
-              <Ionicons name="chevron-down" size={24} color="#FFFFFF" />
-            </Pressable>
-
-            <View style={styles.headerSpacer} />
-
-            <Pressable
-              onPress={() => void openBluetoothSettings()}
-              hitSlop={10}
-              style={styles.iconBtn}
-            >
-              <Ionicons name="bluetooth" size={20} color="#FFFFFF" />
-            </Pressable>
-
-            <Pressable
-              onPress={() => setMenuOpen((prev) => !prev)}
-              hitSlop={10}
-              style={styles.iconBtn}
-            >
-              <Ionicons name="ellipsis-vertical" size={20} color="#FFFFFF" />
-            </Pressable>
-          </View>
-        )}
+          </Animated.View>
+        </View>
 
         {menuOpen && (
           <View style={styles.dropdownMenu}>
@@ -575,9 +384,16 @@ export function FullPlayerModal({
           </View>
         )}
 
-        {sheetMode === "collapsed" && (
-          <View style={styles.collapsedBody}>
-            <View style={styles.artworkWrap}>
+        <View style={styles.stage}>
+          <Animated.View
+            style={[styles.mainPlayerBody, { opacity: mainPlayerOpacity }]}
+          >
+            <Animated.View
+              style={[
+                styles.artworkWrap,
+                { transform: [{ scale: artworkScale }] },
+              ]}
+            >
               {track.thumbnail ? (
                 <Image
                   source={{ uri: track.thumbnail }}
@@ -588,15 +404,25 @@ export function FullPlayerModal({
                   <Ionicons name="musical-notes" size={64} color="#71717A" />
                 </View>
               )}
-            </View>
+            </Animated.View>
 
             <View style={styles.titleBlock}>
               <Text numberOfLines={1} style={styles.title}>
                 {track.title}
               </Text>
-              <Text numberOfLines={1} style={styles.artist}>
-                {track.artist}
-              </Text>
+              <Pressable
+                onPress={() => {
+                  onClose();
+                  onPressArtist(track.artist);
+                }}
+                hitSlop={6}
+                style={styles.artistTapRow}
+              >
+                <Text numberOfLines={1} style={styles.artist}>
+                  {track.artist}
+                </Text>
+                <Ionicons name="chevron-forward" size={14} color="#71717A" />
+              </Pressable>
             </View>
 
             <ScrollView
@@ -644,76 +470,281 @@ export function FullPlayerModal({
               <SeekBar onSeek={onSeek} />
             </View>
 
-            {renderControls(false)}
-
-            <Animated.View
-              {...collapsedPanResponder.panHandlers}
-              style={{ transform: [{ translateY: bottomBarDragY }] }}
-            >
+            <View style={styles.controls}>
               <Pressable
-                onPress={() => openSheet("upnext", "split")}
-                style={styles.bottomMixBar}
+                onPress={onShuffle}
+                hitSlop={12}
+                style={styles.smallBtn}
+              >
+                <Ionicons name="shuffle" size={22} color="#FFFFFF" />
+              </Pressable>
+
+              <Pressable
+                onPress={onPrevious}
+                hitSlop={12}
+                style={styles.medBtn}
+              >
+                <Ionicons name="play-skip-back" size={28} color="#FFFFFF" />
+              </Pressable>
+
+              <Pressable onPress={onTogglePlay} style={styles.primaryBtn}>
+                {isBuffering ? (
+                  <ActivityIndicator size="large" color="#030303" />
+                ) : (
+                  <Ionicons
+                    name={isPlaying ? "pause" : "play"}
+                    size={32}
+                    color="#030303"
+                  />
+                )}
+              </Pressable>
+
+              <Pressable onPress={onNext} hitSlop={12} style={styles.medBtn}>
+                <Ionicons name="play-skip-forward" size={28} color="#FFFFFF" />
+              </Pressable>
+
+              <Pressable
+                onPress={onCycleRepeat}
+                hitSlop={12}
+                style={styles.smallBtn}
+              >
+                <Ionicons
+                  name="repeat"
+                  size={22}
+                  color={repeatMode !== "off" ? "#FF0033" : "#FFFFFF"}
+                />
+                {repeatMode === "one" && (
+                  <Text style={styles.repeatOneBadge}>1</Text>
+                )}
+              </Pressable>
+            </View>
+          </Animated.View>
+
+          <Animated.View
+            style={[
+              styles.bottomSheet,
+              {
+                height: sheetHeight,
+                transform: [{ translateY: sheetY }],
+              },
+            ]}
+          >
+            <View {...panResponder.panHandlers} style={styles.sheetDragHeader}>
+              <Pressable
+                onPress={() =>
+                  animateToSnap(
+                    sheetSnap === "collapsed"
+                      ? "split"
+                      : sheetSnap === "split"
+                        ? "expanded"
+                        : "split"
+                  )
+                }
+                style={styles.sheetHandleArea}
               >
                 <View style={styles.handlePill} />
-                <Text numberOfLines={1} style={styles.bottomMixText}>
-                  {mixLabel}
-                </Text>
               </Pressable>
-            </Animated.View>
-          </View>
-        )}
 
-        {sheetMode === "split" && (
-          <View style={styles.splitRoot}>
-            <View style={styles.splitTopPlayer}>
-              <View style={styles.splitHeroRow}>
-                {track.thumbnail ? (
-                  <Image
-                    source={{ uri: track.thumbnail }}
-                    style={styles.splitCover}
-                  />
-                ) : (
-                  <View style={styles.splitCoverFallback}>
-                    <Ionicons
-                      name="musical-notes"
-                      size={26}
-                      color="#71717A"
-                    />
-                  </View>
-                )}
-                <View style={styles.splitMeta}>
-                  <Text numberOfLines={1} style={styles.splitTitle}>
-                    {track.title}
-                  </Text>
-                  <Text numberOfLines={1} style={styles.splitArtist}>
-                    {track.artist}
-                  </Text>
-                </View>
+              {!isSheetOpen ? (
                 <Pressable
-                  onPress={onToggleLike}
-                  hitSlop={10}
-                  style={styles.iconBtn}
+                  onPress={() => openSheet("upnext", "split")}
+                  style={styles.collapsedTitleBar}
                 >
-                  <Ionicons
-                    name={isLiked ? "heart" : "heart-outline"}
-                    size={22}
-                    color={isLiked ? "#FF0033" : "#AAAAAA"}
-                  />
+                  <Text numberOfLines={1} style={styles.collapsedMixTitle}>
+                    {mixLabel}
+                  </Text>
                 </Pressable>
-              </View>
+              ) : (
+                <View style={styles.sheetTopHeader}>
+                  <Text numberOfLines={1} style={styles.sheetMixTitle}>
+                    {sheetTab === "lyrics" ? "Lirik" : mixLabel}
+                  </Text>
 
-              <View style={styles.splitSeekWrap}>
-                <SeekBar onSeek={onSeek} />
-              </View>
-
-              {renderControls(true)}
+                  <View style={styles.sheetTopActions}>
+                    {sheetTab === "upnext" && (
+                      <Pressable
+                        onPress={onOpenSavePlaylist}
+                        hitSlop={10}
+                        style={styles.sheetActionIcon}
+                      >
+                        <Ionicons
+                          name="list-outline"
+                          size={22}
+                          color="#FFFFFF"
+                        />
+                      </Pressable>
+                    )}
+                    <Pressable
+                      onPress={() =>
+                        animateToSnap(
+                          sheetSnap === "expanded" ? "split" : "expanded"
+                        )
+                      }
+                      hitSlop={10}
+                      style={styles.sheetActionIcon}
+                    >
+                      <Ionicons
+                        name={
+                          sheetSnap === "expanded"
+                            ? "contract-outline"
+                            : "expand-outline"
+                        }
+                        size={19}
+                        color="#AAAAAA"
+                      />
+                    </Pressable>
+                    <Pressable
+                      onPress={() => animateToSnap("collapsed")}
+                      hitSlop={10}
+                      style={styles.sheetActionIcon}
+                    >
+                      <Ionicons name="close" size={22} color="#FFFFFF" />
+                    </Pressable>
+                  </View>
+                </View>
+              )}
             </View>
 
-            {renderSheetContent()}
-          </View>
-        )}
+            {isSheetOpen && (
+              <>
+                <View style={styles.sheetChipRow}>
+                  {(
+                    [
+                      { id: "upnext", label: "Berikutnya" },
+                      { id: "lyrics", label: "Lirik" },
+                    ] as const
+                  ).map((tab) => {
+                    const selected = sheetTab === tab.id;
+                    return (
+                      <Pressable
+                        key={tab.id}
+                        onPress={() => setSheetTab(tab.id)}
+                        style={[
+                          styles.sheetChip,
+                          selected && styles.sheetChipActive,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.sheetChipText,
+                            selected && styles.sheetChipTextActive,
+                          ]}
+                        >
+                          {tab.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
 
-        {sheetMode === "expanded" && renderSheetContent()}
+                  {sheetTab === "upnext" && (
+                    <View style={styles.autoPlayInline}>
+                      <Text style={styles.autoPlayInlineLabel}>Otomatis</Text>
+                      <Switch
+                        value={autoPlay}
+                        onValueChange={onToggleAutoPlay}
+                        trackColor={{ false: "#212121", true: "#FF0033" }}
+                        thumbColor="#FFFFFF"
+                      />
+                    </View>
+                  )}
+                </View>
+
+                {sheetTab === "upnext" && (
+                  <FlatList
+                    data={queue}
+                    keyExtractor={(item, idx) => `${item.videoId}-${idx}`}
+                    contentContainerStyle={styles.queueListContent}
+                    renderItem={({ item, index }) => {
+                      const isCurrent = index === activeIndex;
+                      return (
+                        <Pressable
+                          onPress={() => onPlayQueueIndex(index)}
+                          style={[
+                            styles.queueRow,
+                            isCurrent && styles.queueRowActive,
+                          ]}
+                        >
+                          <View style={styles.queueThumbWrap}>
+                            {item.thumbnail ? (
+                              <Image
+                                source={{ uri: item.thumbnail }}
+                                style={styles.queueThumb}
+                              />
+                            ) : (
+                              <View style={styles.queueThumbFallback}>
+                                <Ionicons
+                                  name="musical-note"
+                                  size={18}
+                                  color="#AAAAAA"
+                                />
+                              </View>
+                            )}
+                            {isCurrent && (
+                              <View style={styles.playingBadge}>
+                                <Ionicons
+                                  name="stats-chart"
+                                  size={11}
+                                  color="#FFFFFF"
+                                />
+                              </View>
+                            )}
+                          </View>
+
+                          <View style={styles.queueMeta}>
+                            <Text
+                              numberOfLines={1}
+                              style={[
+                                styles.queueTitle,
+                                isCurrent && styles.queueTitleActive,
+                              ]}
+                            >
+                              {item.title}
+                            </Text>
+                            <Text numberOfLines={1} style={styles.queueArtist}>
+                              {item.artist}
+                              {item.duration ? ` • ${item.duration}` : ""}
+                            </Text>
+                          </View>
+
+                          {!isCurrent ? (
+                            <Pressable
+                              onPress={() => onRemoveQueueIndex(index)}
+                              hitSlop={10}
+                              style={styles.removeBtn}
+                            >
+                              <Ionicons
+                                name="close"
+                                size={18}
+                                color="#71717A"
+                              />
+                            </Pressable>
+                          ) : (
+                            <View style={styles.removeBtn}>
+                              <Ionicons
+                                name="volume-medium"
+                                size={18}
+                                color="#FF0033"
+                              />
+                            </View>
+                          )}
+                        </Pressable>
+                      );
+                    }}
+                  />
+                )}
+
+                {sheetTab === "lyrics" && (
+                  <LyricsTabView
+                    videoId={track.videoId}
+                    title={track.title}
+                    artist={track.artist}
+                    onSeek={onSeek}
+                  />
+                )}
+              </>
+            )}
+          </Animated.View>
+        </View>
       </SafeAreaView>
     </Modal>
   );
@@ -724,11 +755,14 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#030303",
   },
+  topBarSlot: {
+    height: MINI_HEADER_HEIGHT,
+    justifyContent: "center",
+  },
   header: {
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 12,
-    paddingVertical: 6,
     gap: 4,
   },
   headerSpacer: {
@@ -741,11 +775,58 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  expandedMiniHeaderOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    gap: 10,
+    backgroundColor: "#030303",
+  },
+  expandedTrackTap: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  expandedThumb: {
+    width: 42,
+    height: 42,
+    borderRadius: 6,
+    backgroundColor: "#121212",
+  },
+  expandedThumbFallback: {
+    width: 42,
+    height: 42,
+    borderRadius: 6,
+    backgroundColor: "#121212",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  expandedMeta: {
+    flex: 1,
+    gap: 2,
+  },
+  expandedTitle: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  expandedArtist: {
+    color: "#AAAAAA",
+    fontSize: 12,
+  },
+  expandedPlayBtn: {
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   dropdownMenu: {
     position: "absolute",
-    top: 56,
+    top: 62,
     right: 14,
-    zIndex: 40,
+    zIndex: 50,
     backgroundColor: "#121212",
     borderWidth: 1,
     borderColor: "#212121",
@@ -765,15 +846,20 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "600",
   },
-  collapsedBody: {
+  stage: {
+    flex: 1,
+    overflow: "hidden",
+  },
+  mainPlayerBody: {
     flex: 1,
     paddingHorizontal: 24,
+    paddingBottom: COLLAPSED_PEEK_HEIGHT + 12,
     justifyContent: "space-between",
   },
   artworkWrap: {
     width: "100%",
     aspectRatio: 1,
-    maxHeight: 330,
+    maxHeight: 320,
     alignSelf: "center",
     borderRadius: 12,
     overflow: "hidden",
@@ -791,13 +877,19 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   titleBlock: {
-    marginTop: 14,
+    marginTop: 10,
     gap: 3,
   },
   title: {
     color: "#FFFFFF",
-    fontSize: 23,
+    fontSize: 22,
     fontWeight: "800",
+  },
+  artistTapRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    alignSelf: "flex-start",
   },
   artist: {
     color: "#AAAAAA",
@@ -806,7 +898,7 @@ const styles = StyleSheet.create({
   },
   actionPillsScroll: {
     flexGrow: 0,
-    marginTop: 12,
+    marginTop: 10,
   },
   actionPillsRow: {
     gap: 8,
@@ -832,17 +924,13 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   seekWrap: {
-    marginTop: 10,
+    marginTop: 8,
   },
   controls: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginTop: 6,
-  },
-  controlsCompact: {
-    marginTop: 2,
-    paddingHorizontal: 4,
+    marginTop: 4,
   },
   smallBtn: {
     width: 40,
@@ -857,17 +945,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   primaryBtn: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
+    width: 66,
+    height: 66,
+    borderRadius: 33,
     backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
-  },
-  primaryBtnCompact: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
   },
   repeatOneBadge: {
     position: "absolute",
@@ -877,115 +960,11 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "800",
   },
-  bottomMixBar: {
-    alignItems: "center",
-    paddingTop: 10,
-    paddingBottom: 8,
-    gap: 8,
-  },
-  handlePill: {
-    width: 38,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: "#52525B",
-  },
-  bottomMixText: {
-    color: "#FFFFFF",
-    fontSize: 14,
-    fontWeight: "700",
-  },
-  splitRoot: {
-    flex: 1,
-  },
-  splitTopPlayer: {
-    paddingHorizontal: 20,
-    paddingBottom: 14,
-    gap: 8,
-  },
-  splitHeroRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  splitCover: {
-    width: 56,
-    height: 56,
-    borderRadius: 8,
-    backgroundColor: "#121212",
-  },
-  splitCoverFallback: {
-    width: 56,
-    height: 56,
-    borderRadius: 8,
-    backgroundColor: "#121212",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  splitMeta: {
-    flex: 1,
-    gap: 2,
-  },
-  splitTitle: {
-    color: "#FFFFFF",
-    fontSize: 18,
-    fontWeight: "800",
-  },
-  splitArtist: {
-    color: "#AAAAAA",
-    fontSize: 13,
-  },
-  splitSeekWrap: {
-    marginTop: 2,
-  },
-  expandedMiniHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    gap: 10,
-    backgroundColor: "#030303",
-  },
-  expandedTrackTap: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  expandedThumb: {
-    width: 44,
-    height: 44,
-    borderRadius: 6,
-    backgroundColor: "#121212",
-  },
-  expandedThumbFallback: {
-    width: 44,
-    height: 44,
-    borderRadius: 6,
-    backgroundColor: "#121212",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  expandedMeta: {
-    flex: 1,
-    gap: 2,
-  },
-  expandedTitle: {
-    color: "#FFFFFF",
-    fontSize: 15,
-    fontWeight: "700",
-  },
-  expandedArtist: {
-    color: "#AAAAAA",
-    fontSize: 12,
-  },
-  expandedPlayBtn: {
-    width: 40,
-    height: 40,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  sheetContainer: {
-    flex: 1,
+  bottomSheet: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
     backgroundColor: "#121212",
     borderTopLeftRadius: 18,
     borderTopRightRadius: 18,
@@ -993,10 +972,29 @@ const styles = StyleSheet.create({
     borderColor: "#212121",
     overflow: "hidden",
   },
+  sheetDragHeader: {
+    backgroundColor: "#121212",
+  },
   sheetHandleArea: {
     alignItems: "center",
     paddingTop: 10,
     paddingBottom: 6,
+  },
+  handlePill: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "#52525B",
+  },
+  collapsedTitleBar: {
+    alignItems: "center",
+    paddingBottom: 14,
+    paddingHorizontal: 20,
+  },
+  collapsedMixTitle: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "700",
   },
   sheetTopHeader: {
     flexDirection: "row",
@@ -1122,13 +1120,5 @@ const styles = StyleSheet.create({
     height: 32,
     alignItems: "center",
     justifyContent: "center",
-  },
-  emptyRelated: {
-    padding: 32,
-    alignItems: "center",
-  },
-  emptyRelatedText: {
-    color: "#AAAAAA",
-    fontSize: 13,
   },
 });

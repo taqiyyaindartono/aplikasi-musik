@@ -128,6 +128,7 @@ function TqMusicApp() {
   const suggestAbortRef = useRef<AbortController | null>(null);
   const mixSeedIdRef = useRef<string | null>(null);
   const enqueuingSessionRef = useRef<number | null>(null);
+  const retriedVideoIdRef = useRef<string | null>(null);
   const playSessionRef = useRef(0);
   const queueRef = useRef<TrackItem[]>([]);
   const activeIndexRef = useRef(-1);
@@ -565,11 +566,46 @@ function TqMusicApp() {
     [Event.PlaybackActiveTrackChanged, Event.PlaybackError],
     (event) => {
       if (event.type === Event.PlaybackError) {
+        const current = queueRef.current[activeIndexRef.current];
+        if (current && retriedVideoIdRef.current !== current.videoId) {
+          retriedVideoIdRef.current = current.videoId;
+          clearAudioCache(current.videoId);
+          void (async () => {
+            try {
+              const progress = await TrackPlayer.getProgress();
+              const resumePos = progress.position > 2 ? progress.position : 0;
+              const freshItem = await buildTrackPlayerItem(current);
+              const nativeQueue = await TrackPlayer.getQueue();
+              const nativeIdx = nativeQueue.findIndex(
+                (t) => String(t.id ?? "") === current.videoId
+              );
+              if (nativeIdx >= 0) {
+                await TrackPlayer.add(freshItem, nativeIdx + 1);
+                await TrackPlayer.skip(nativeIdx + 1);
+                await TrackPlayer.remove(nativeIdx);
+              } else {
+                await TrackPlayer.reset();
+                await TrackPlayer.add(freshItem);
+              }
+              if (resumePos > 0) {
+                await TrackPlayer.seekTo(resumePos);
+              }
+              await TrackPlayer.play();
+              setStatusError(null);
+            } catch {
+              setStatusError(
+                event.message || "Terjadi kesalahan pemutaran audio."
+              );
+            }
+          })();
+          return;
+        }
         setStatusError(event.message || "Terjadi kesalahan pemutaran audio.");
         return;
       }
 
       if (event.type === Event.PlaybackActiveTrackChanged) {
+        retriedVideoIdRef.current = null;
         const trackId = event.track?.id ? String(event.track.id) : null;
         let matchedIdx =
           trackId !== null
@@ -1536,7 +1572,6 @@ function TqMusicApp() {
           queueSource={queueSource}
           queue={queueItems}
           activeIndex={activeIndex}
-          relatedTracks={relatedTracks}
           isLiked={isCurrentLiked}
           isPlaying={isPlaying}
           isBuffering={isBuffering}
@@ -1562,7 +1597,13 @@ function TqMusicApp() {
           onCycleRepeat={() => void handleCycleRepeat()}
           onPlayQueueIndex={(idx) => void handlePlayQueueIndex(idx)}
           onRemoveQueueIndex={(idx) => void handleRemoveQueueIndex(idx)}
-          onPlayRelated={(t) => void startRadioFromTrack(t)}
+          onPressArtist={(artistName) => {
+            const primary = extractPrimaryArtist(artistName);
+            setIsFullPlayerOpen(false);
+            setActiveTab("search");
+            setQuery(primary);
+            void runSearch(primary);
+          }}
         />
       )}
 

@@ -2,12 +2,15 @@
   "expo": {
     "name": "TqMusic",
     "slug": "tqmusic",
-    "version": "1.0.3",
+    "version": "1.0.4",
+    "icon": "./assets/icon.png",
     "orientation": "portrait",
     "scheme": "tqmusic",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#030303",
     "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
       "backgroundColor": "#030303"
     },
     "ios": {
@@ -19,8 +22,9 @@
     },
     "android": {
       "package": "com.tqmusic.app",
-      "versionCode": 4,
+      "versionCode": 5,
       "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#030303"
       },
       "permissions": [
