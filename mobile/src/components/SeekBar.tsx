@@ -59,7 +59,7 @@ export function SeekBar({ onSeek }: SeekBarProps) {
         onResponderTerminate={() => setDraggingRatio(null)}
         style={styles.touchArea}
       >
-        <View style={styles.track}>
+        <View pointerEvents="none" style={styles.track}>
           <View style={[styles.fill, { width: `${currentRatio * 100}%` }]} />
           <View style={[styles.thumb, { left: `${currentRatio * 100}%` }]} />
         </View>

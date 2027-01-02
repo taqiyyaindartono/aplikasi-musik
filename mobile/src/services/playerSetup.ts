@@ -22,6 +22,7 @@ export async function setupPlayer(): Promise<boolean> {
   await TrackPlayer.updateOptions({
     android: {
       appKilledPlaybackBehavior: AppKilledPlaybackBehavior.ContinuePlayback,
+      alwaysPauseOnInterruption: true,
     },
     capabilities: [
       Capability.Play,
@@ -29,6 +30,7 @@ export async function setupPlayer(): Promise<boolean> {
       Capability.SkipToNext,
       Capability.SkipToPrevious,
       Capability.SeekTo,
+      Capability.Stop,
     ],
     compactCapabilities: [
       Capability.Play,

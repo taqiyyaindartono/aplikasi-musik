@@ -127,7 +127,7 @@ function TqMusicApp() {
   const searchAbortRef = useRef<AbortController | null>(null);
   const suggestAbortRef = useRef<AbortController | null>(null);
   const mixSeedIdRef = useRef<string | null>(null);
-  const appendingMixRef = useRef(false);
+  const enqueuingSessionRef = useRef<number | null>(null);
   const playSessionRef = useRef(0);
   const queueRef = useRef<TrackItem[]>([]);
   const activeIndexRef = useRef(-1);
@@ -287,9 +287,9 @@ function TqMusicApp() {
   );
 
   const fetchAndEnqueueMix = useCallback(
-    async (seedVideoId: string, sessionId: number, appendOnly: boolean) => {
-      if (appendOnly && appendingMixRef.current) return;
-      if (appendOnly) appendingMixRef.current = true;
+    async (seedVideoId: string, sessionId: number) => {
+      if (enqueuingSessionRef.current === sessionId) return;
+      enqueuingSessionRef.current = sessionId;
 
       try {
         const recs = await getRecommendations(seedVideoId);
@@ -298,7 +298,11 @@ function TqMusicApp() {
 
         setRelatedTracks(recs.slice(0, 12));
 
-        const existingIds = new Set(queueRef.current.map((t) => t.videoId));
+        const nativeQueue = await TrackPlayer.getQueue();
+        const existingIds = new Set<string>([
+          ...queueRef.current.map((t) => t.videoId),
+          ...nativeQueue.map((t) => String(t.id ?? "")),
+        ]);
         const fresh = recs
           .filter((r) => !existingIds.has(r.videoId))
           .slice(0, 6);
@@ -308,19 +312,30 @@ function TqMusicApp() {
         for (const rec of fresh) {
           if (sessionId !== playSessionRef.current) return;
           try {
+            const currentNative = await TrackPlayer.getQueue();
+            if (currentNative.some((t) => t.id === rec.videoId)) continue;
+
             const tpItem = await buildTrackPlayerItem(rec);
             if (sessionId !== playSessionRef.current) return;
+
+            const latestNative = await TrackPlayer.getQueue();
+            if (latestNative.some((t) => t.id === rec.videoId)) continue;
+
             await TrackPlayer.add(tpItem);
             setQueueItems((prev) => {
               if (prev.some((t) => t.videoId === rec.videoId)) return prev;
-              return [...prev, rec];
+              const next = [...prev, rec];
+              queueRef.current = next;
+              return next;
             });
           } catch {
             continue;
           }
         }
       } finally {
-        if (appendOnly) appendingMixRef.current = false;
+        if (enqueuingSessionRef.current === sessionId) {
+          enqueuingSessionRef.current = null;
+        }
       }
     },
     [buildTrackPlayerItem]
@@ -370,16 +385,19 @@ function TqMusicApp() {
       if (sessionId !== playSessionRef.current) return;
 
       try {
+        queueRef.current = [activeTrack];
+        activeIndexRef.current = 0;
+        setQueueItems([activeTrack]);
+        setActiveIndex(0);
+
         await TrackPlayer.reset();
         await TrackPlayer.add(tpItem);
         await TrackPlayer.play();
 
-        setQueueItems([activeTrack]);
-        setActiveIndex(0);
         setLoadingVideoId(null);
         updateLibrary((prev) => recordTrackPlay(prev, activeTrack));
 
-        void fetchAndEnqueueMix(activeTrack.videoId, sessionId, false);
+        void fetchAndEnqueueMix(activeTrack.videoId, sessionId);
       } catch (err) {
         setStatusError(
           err instanceof Error ? err.message : "Gagal memulai pemutar."
@@ -415,12 +433,15 @@ function TqMusicApp() {
         const firstItem = await buildTrackPlayerItem(firstTrack);
         if (sessionId !== playSessionRef.current) return;
 
+        queueRef.current = [firstTrack];
+        activeIndexRef.current = 0;
+        setQueueItems([firstTrack]);
+        setActiveIndex(0);
+
         await TrackPlayer.reset();
         await TrackPlayer.add(firstItem);
         await TrackPlayer.play();
 
-        setQueueItems([firstTrack]);
-        setActiveIndex(0);
         setLoadingVideoId(null);
         updateLibrary((prev) => recordTrackPlay(prev, firstTrack));
 
@@ -432,10 +453,17 @@ function TqMusicApp() {
         for (const nextTrack of rest) {
           if (sessionId !== playSessionRef.current) return;
           try {
+            const currentNative = await TrackPlayer.getQueue();
+            if (currentNative.some((t) => t.id === nextTrack.videoId)) continue;
             const tpItem = await buildTrackPlayerItem(nextTrack);
             if (sessionId !== playSessionRef.current) return;
             await TrackPlayer.add(tpItem);
-            setQueueItems((prev) => [...prev, nextTrack]);
+            setQueueItems((prev) => {
+              if (prev.some((t) => t.videoId === nextTrack.videoId)) return prev;
+              const next = [...prev, nextTrack];
+              queueRef.current = next;
+              return next;
+            });
           } catch {
             continue;
           }
@@ -459,12 +487,41 @@ function TqMusicApp() {
         return;
       }
       try {
+        const nativeQueue = await TrackPlayer.getQueue();
+        const existingNativeIdx = nativeQueue.findIndex(
+          (t) => String(t.id ?? "") === track.videoId
+        );
+        const currentTrackId = queueRef.current[activeIndexRef.current]?.videoId;
+        if (track.videoId === currentTrackId) return;
+
+        if (existingNativeIdx >= 0) {
+          await TrackPlayer.remove(existingNativeIdx);
+        }
+
+        const updatedNative = await TrackPlayer.getQueue();
+        const nativeActiveIdx = updatedNative.findIndex(
+          (t) => String(t.id ?? "") === currentTrackId
+        );
+        const nativeInsertAt =
+          nativeActiveIdx >= 0 ? nativeActiveIdx + 1 : updatedNative.length;
+
         const tpItem = await buildTrackPlayerItem(track);
-        const insertAt = Math.max(0, activeIndexRef.current + 1);
-        await TrackPlayer.add(tpItem, insertAt);
+        await TrackPlayer.add(tpItem, nativeInsertAt);
+
         setQueueItems((prev) => {
-          const next = [...prev];
-          next.splice(insertAt, 0, track);
+          const withoutDup = prev.filter((t) => t.videoId !== track.videoId);
+          const uiActiveIdx = withoutDup.findIndex(
+            (t) => t.videoId === currentTrackId
+          );
+          const uiInsertAt =
+            uiActiveIdx >= 0 ? uiActiveIdx + 1 : withoutDup.length;
+          const next = [...withoutDup];
+          next.splice(uiInsertAt, 0, track);
+          queueRef.current = next;
+          if (uiActiveIdx >= 0) {
+            activeIndexRef.current = uiActiveIdx;
+            setActiveIndex(uiActiveIdx);
+          }
           return next;
         });
       } catch (err) {
@@ -483,9 +540,18 @@ function TqMusicApp() {
         return;
       }
       try {
+        const nativeQueue = await TrackPlayer.getQueue();
+        if (nativeQueue.some((t) => String(t.id ?? "") === track.videoId)) {
+          return;
+        }
         const tpItem = await buildTrackPlayerItem(track);
         await TrackPlayer.add(tpItem);
-        setQueueItems((prev) => [...prev, track]);
+        setQueueItems((prev) => {
+          if (prev.some((t) => t.videoId === track.videoId)) return prev;
+          const next = [...prev, track];
+          queueRef.current = next;
+          return next;
+        });
       } catch (err) {
         setStatusError(
           err instanceof Error ? err.message : "Gagal menambahkan ke antrean."
@@ -503,25 +569,35 @@ function TqMusicApp() {
         return;
       }
 
-      if (
-        event.type === Event.PlaybackActiveTrackChanged &&
-        typeof event.index === "number"
-      ) {
-        setActiveIndex(event.index);
-        const current = queueRef.current[event.index];
-        if (current) {
-          updateLibrary((prev) => recordTrackPlay(prev, current));
+      if (event.type === Event.PlaybackActiveTrackChanged) {
+        const trackId = event.track?.id ? String(event.track.id) : null;
+        let matchedIdx =
+          trackId !== null
+            ? queueRef.current.findIndex((t) => t.videoId === trackId)
+            : -1;
 
-          getRecommendations(current.videoId)
-            .then((recs) => {
-              if (recs.length > 0) setRelatedTracks(recs.slice(0, 12));
-            })
-            .catch(() => {});
+        if (matchedIdx < 0 && typeof event.index === "number") {
+          matchedIdx = event.index;
+        }
 
-          const remaining = queueRef.current.length - 1 - event.index;
-          if (remaining < 4 && autoPlayRef.current) {
-            const seed = mixSeedIdRef.current || current.videoId;
-            void fetchAndEnqueueMix(seed, playSessionRef.current, true);
+        if (matchedIdx >= 0 && matchedIdx < queueRef.current.length) {
+          activeIndexRef.current = matchedIdx;
+          setActiveIndex(matchedIdx);
+          const current = queueRef.current[matchedIdx];
+          if (current) {
+            updateLibrary((prev) => recordTrackPlay(prev, current));
+
+            getRecommendations(current.videoId)
+              .then((recs) => {
+                if (recs.length > 0) setRelatedTracks(recs.slice(0, 12));
+              })
+              .catch(() => {});
+
+            const remaining = queueRef.current.length - 1 - matchedIdx;
+            if (remaining < 4 && autoPlayRef.current) {
+              const seed = mixSeedIdRef.current || current.videoId;
+              void fetchAndEnqueueMix(seed, playSessionRef.current);
+            }
           }
         }
       }
@@ -609,22 +685,54 @@ function TqMusicApp() {
     await TrackPlayer.seekTo(seconds);
   }, []);
 
-  const handlePlayQueueIndex = useCallback(async (index: number) => {
-    try {
-      await TrackPlayer.skip(index);
-      await TrackPlayer.play();
-    } catch {
-      return;
-    }
-  }, []);
+  const handlePlayQueueIndex = useCallback(
+    async (index: number) => {
+      const targetTrack = queueRef.current[index];
+      if (!targetTrack) return;
+
+      try {
+        const nativeQueue = await TrackPlayer.getQueue();
+        const nativeIdx = nativeQueue.findIndex(
+          (t) => String(t.id ?? "") === targetTrack.videoId
+        );
+
+        if (nativeIdx >= 0) {
+          activeIndexRef.current = index;
+          setActiveIndex(index);
+          await TrackPlayer.skip(nativeIdx);
+          await TrackPlayer.play();
+        } else {
+          void startRadioFromTrack(targetTrack);
+        }
+      } catch {
+        void startRadioFromTrack(targetTrack);
+      }
+    },
+    [startRadioFromTrack]
+  );
 
   const handleRemoveQueueIndex = useCallback(async (index: number) => {
-    if (index === activeIndexRef.current) return;
+    const targetTrack = queueRef.current[index];
+    if (!targetTrack || index === activeIndexRef.current) return;
     try {
-      await TrackPlayer.remove(index);
-      setQueueItems((prev) => prev.filter((_, idx) => idx !== index));
+      const nativeQueue = await TrackPlayer.getQueue();
+      const nativeIdx = nativeQueue.findIndex(
+        (t) => String(t.id ?? "") === targetTrack.videoId
+      );
+      if (nativeIdx >= 0) {
+        await TrackPlayer.remove(nativeIdx);
+      }
+      setQueueItems((prev) => {
+        const next = prev.filter((_, idx) => idx !== index);
+        queueRef.current = next;
+        return next;
+      });
       if (index < activeIndexRef.current) {
-        setActiveIndex((prev) => Math.max(0, prev - 1));
+        setActiveIndex((prev) => {
+          const nextIdx = Math.max(0, prev - 1);
+          activeIndexRef.current = nextIdx;
+          return nextIdx;
+        });
       }
     } catch {
       return;

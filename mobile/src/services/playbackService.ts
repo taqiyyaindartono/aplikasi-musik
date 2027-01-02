@@ -26,9 +26,7 @@ export async function PlaybackService(): Promise<void> {
   });
 
   TrackPlayer.addEventListener(Event.RemoteDuck, async (event) => {
-    if (event.permanent) {
-      await TrackPlayer.stop();
-    } else if (event.paused) {
+    if (event.permanent || event.paused) {
       await TrackPlayer.pause();
     } else {
       await TrackPlayer.play();

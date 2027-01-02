@@ -59,7 +59,7 @@ export function LyricsTabView({
   artist,
   onSeek,
 }: LyricsTabViewProps) {
-  const { position, duration } = useProgress(500);
+  const { position, duration } = useProgress(300);
   const [lyrics, setLyrics] = useState<LyricsResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [manualScrolling, setManualScrolling] = useState(false);
@@ -232,15 +232,16 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingHorizontal: 20,
-    paddingVertical: 48,
+    paddingTop: 20,
+    paddingBottom: 64,
   },
   lineRow: {
-    paddingVertical: 10,
+    paddingVertical: 11,
   },
   lineText: {
-    fontSize: 20,
-    fontWeight: "700",
-    lineHeight: 28,
+    fontSize: 22,
+    fontWeight: "800",
+    lineHeight: 31,
   },
   lineTextActive: {
     color: "#FFFFFF",
@@ -248,7 +249,7 @@ const styles = StyleSheet.create({
   },
   lineTextInactive: {
     color: "#71717A",
-    opacity: 0.65,
+    opacity: 0.55,
   },
   plainContent: {
     paddingHorizontal: 20,

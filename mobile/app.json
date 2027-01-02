@@ -2,7 +2,7 @@
   "expo": {
     "name": "TqMusic",
     "slug": "tqmusic",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "scheme": "tqmusic",
     "userInterfaceStyle": "dark",
@@ -19,7 +19,7 @@
     },
     "android": {
       "package": "com.tqmusic.app",
-      "versionCode": 1,
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#030303"
       },
@@ -27,7 +27,10 @@
         "INTERNET",
         "WAKE_LOCK",
         "FOREGROUND_SERVICE",
-        "FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+        "FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "BLUETOOTH",
+        "BLUETOOTH_CONNECT",
+        "MODIFY_AUDIO_SETTINGS"
       ]
     }
   }
