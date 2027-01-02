@@ -1,16 +1,20 @@
-import React, { useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Animated,
   FlatList,
   Image,
+  LayoutAnimation,
   Linking,
   Modal,
+  PanResponder,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Switch,
   Text,
+  UIManager,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -19,8 +23,15 @@ import { RepeatOption, TrackItem } from "../types/music";
 import { SeekBar } from "./SeekBar";
 import { LyricsTabView } from "./LyricsTabView";
 
+if (
+  Platform.OS === "android" &&
+  UIManager.setLayoutAnimationEnabledExperimental
+) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
 type SheetMode = "collapsed" | "split" | "expanded";
-type SheetTab = "upnext" | "lyrics" | "related";
+type SheetTab = "upnext" | "lyrics";
 
 interface FullPlayerModalProps {
   visible: boolean;
@@ -81,7 +92,19 @@ export function FullPlayerModal({
   const [sheetTab, setSheetTab] = useState<SheetTab>("upnext");
   const [menuOpen, setMenuOpen] = useState(false);
 
+  const sheetModeRef = useRef<SheetMode>("collapsed");
+  sheetModeRef.current = sheetMode;
+
+  const sheetDragY = useRef(new Animated.Value(0)).current;
+  const bottomBarDragY = useRef(new Animated.Value(0)).current;
+
   const mixLabel = queueSource || `Mix ${track.title}`;
+
+  const transitionSheetMode = (nextMode: SheetMode) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    sheetModeRef.current = nextMode;
+    setSheetMode(nextMode);
+  };
 
   const openBluetoothSettings = async () => {
     try {
@@ -97,20 +120,112 @@ export function FullPlayerModal({
 
   const openSheet = (tab: SheetTab, mode: SheetMode = "split") => {
     setSheetTab(tab);
-    setSheetMode(mode);
+    transitionSheetMode(mode);
   };
+
+  const sheetPanResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
+        onMoveShouldSetPanResponderCapture: (_, gesture) =>
+          Math.abs(gesture.dy) > 10 &&
+          Math.abs(gesture.dy) > Math.abs(gesture.dx),
+        onMoveShouldSetPanResponder: (_, gesture) =>
+          Math.abs(gesture.dy) > 10 &&
+          Math.abs(gesture.dy) > Math.abs(gesture.dx),
+        onPanResponderMove: (_, gesture) => {
+          const clamped = Math.max(-140, Math.min(240, gesture.dy));
+          sheetDragY.setValue(clamped);
+        },
+        onPanResponderRelease: (_, gesture) => {
+          const current = sheetModeRef.current;
+          const { dy, vy } = gesture;
+
+          if (current === "split") {
+            if (dy < -45 || vy < -0.45) {
+              sheetDragY.setValue(0);
+              transitionSheetMode("expanded");
+              return;
+            }
+            if (dy > 45 || vy > 0.45) {
+              sheetDragY.setValue(0);
+              transitionSheetMode("collapsed");
+              return;
+            }
+          } else if (current === "expanded") {
+            if (dy > 140 || vy > 0.9) {
+              sheetDragY.setValue(0);
+              transitionSheetMode("collapsed");
+              return;
+            }
+            if (dy > 45 || vy > 0.4) {
+              sheetDragY.setValue(0);
+              transitionSheetMode("split");
+              return;
+            }
+          }
+
+          Animated.spring(sheetDragY, {
+            toValue: 0,
+            useNativeDriver: true,
+            bounciness: 6,
+          }).start();
+        },
+        onPanResponderTerminate: () => {
+          Animated.spring(sheetDragY, {
+            toValue: 0,
+            useNativeDriver: true,
+          }).start();
+        },
+      }),
+    [sheetDragY]
+  );
+
+  const collapsedPanResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
+        onMoveShouldSetPanResponderCapture: (_, gesture) =>
+          gesture.dy < -10 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
+        onMoveShouldSetPanResponder: (_, gesture) =>
+          gesture.dy < -10 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
+        onPanResponderMove: (_, gesture) => {
+          const clamped = Math.max(-120, Math.min(0, gesture.dy));
+          bottomBarDragY.setValue(clamped);
+        },
+        onPanResponderRelease: (_, gesture) => {
+          const { dy, vy } = gesture;
+          bottomBarDragY.setValue(0);
+          if (dy < -110 || vy < -0.9) {
+            openSheet("upnext", "expanded");
+            return;
+          }
+          if (dy < -30 || vy < -0.35) {
+            openSheet("upnext", "split");
+            return;
+          }
+          Animated.spring(bottomBarDragY, {
+            toValue: 0,
+            useNativeDriver: true,
+          }).start();
+        },
+        onPanResponderTerminate: () => {
+          Animated.spring(bottomBarDragY, {
+            toValue: 0,
+            useNativeDriver: true,
+          }).start();
+        },
+      }),
+    [bottomBarDragY]
+  );
 
   const handleRequestClose = () => {
     if (menuOpen) {
       setMenuOpen(false);
       return;
     }
-    if (sheetMode === "expanded") {
-      setSheetMode("split");
-      return;
-    }
-    if (sheetMode === "split") {
-      setSheetMode("collapsed");
+    if (sheetMode !== "collapsed") {
+      transitionSheetMode("collapsed");
       return;
     }
     onClose();
@@ -157,48 +272,64 @@ export function FullPlayerModal({
   );
 
   const renderSheetContent = () => (
-    <View style={styles.sheetContainer}>
-      <Pressable
-        onPress={() =>
-          setSheetMode((prev) => (prev === "expanded" ? "split" : "expanded"))
-        }
-        style={styles.sheetHandleArea}
-      >
-        <View style={styles.handlePill} />
-      </Pressable>
+    <Animated.View
+      style={[
+        styles.sheetContainer,
+        { transform: [{ translateY: sheetDragY }] },
+      ]}
+    >
+      <View {...sheetPanResponder.panHandlers}>
+        <Pressable
+          onPress={() =>
+            transitionSheetMode(sheetMode === "expanded" ? "split" : "expanded")
+          }
+          style={styles.sheetHandleArea}
+        >
+          <View style={styles.handlePill} />
+        </Pressable>
 
-      <View style={styles.sheetTopHeader}>
-        <Text numberOfLines={1} style={styles.sheetMixTitle}>
-          {sheetTab === "lyrics"
-            ? "Lirik"
-            : sheetTab === "related"
-              ? "Lagu Terkait"
-              : mixLabel}
-        </Text>
+        <View style={styles.sheetTopHeader}>
+          <Text numberOfLines={1} style={styles.sheetMixTitle}>
+            {sheetTab === "lyrics" ? "Lirik" : mixLabel}
+          </Text>
 
-        <View style={styles.sheetTopActions}>
-          <Pressable
-            onPress={onOpenSavePlaylist}
-            hitSlop={10}
-            style={styles.sheetActionIcon}
-          >
-            <Ionicons name="list-outline" size={22} color="#FFFFFF" />
-          </Pressable>
-          <Pressable
-            onPress={() =>
-              setSheetMode((prev) =>
-                prev === "expanded" ? "split" : "expanded"
-              )
-            }
-            hitSlop={10}
-            style={styles.sheetActionIcon}
-          >
-            <Ionicons
-              name={sheetMode === "expanded" ? "chevron-down" : "chevron-up"}
-              size={20}
-              color="#AAAAAA"
-            />
-          </Pressable>
+          <View style={styles.sheetTopActions}>
+            {sheetTab === "upnext" && (
+              <Pressable
+                onPress={onOpenSavePlaylist}
+                hitSlop={10}
+                style={styles.sheetActionIcon}
+              >
+                <Ionicons name="list-outline" size={22} color="#FFFFFF" />
+              </Pressable>
+            )}
+            <Pressable
+              onPress={() =>
+                transitionSheetMode(
+                  sheetMode === "expanded" ? "split" : "expanded"
+                )
+              }
+              hitSlop={10}
+              style={styles.sheetActionIcon}
+            >
+              <Ionicons
+                name={
+                  sheetMode === "expanded"
+                    ? "contract-outline"
+                    : "expand-outline"
+                }
+                size={19}
+                color="#AAAAAA"
+              />
+            </Pressable>
+            <Pressable
+              onPress={() => transitionSheetMode("collapsed")}
+              hitSlop={10}
+              style={styles.sheetActionIcon}
+            >
+              <Ionicons name="close" size={22} color="#FFFFFF" />
+            </Pressable>
+          </View>
         </View>
       </View>
 
@@ -207,7 +338,6 @@ export function FullPlayerModal({
           [
             { id: "upnext", label: "Berikutnya" },
             { id: "lyrics", label: "Lirik" },
-            { id: "related", label: "Terkait" },
           ] as const
         ).map((tab) => {
           const selected = sheetTab === tab.id;
@@ -319,49 +449,7 @@ export function FullPlayerModal({
           onSeek={onSeek}
         />
       )}
-
-      {sheetTab === "related" && (
-        <FlatList
-          data={relatedTracks}
-          keyExtractor={(item, idx) => `${item.videoId}-${idx}`}
-          contentContainerStyle={styles.queueListContent}
-          ListEmptyComponent={
-            <View style={styles.emptyRelated}>
-              <Text style={styles.emptyRelatedText}>
-                Memuat rekomendasi terkait...
-              </Text>
-            </View>
-          }
-          renderItem={({ item }) => (
-            <Pressable
-              onPress={() => onPlayRelated(item)}
-              style={styles.queueRow}
-            >
-              {item.thumbnail ? (
-                <Image
-                  source={{ uri: item.thumbnail }}
-                  style={styles.queueThumb}
-                />
-              ) : (
-                <View style={styles.queueThumbFallback}>
-                  <Ionicons name="musical-note" size={18} color="#AAAAAA" />
-                </View>
-              )}
-              <View style={styles.queueMeta}>
-                <Text numberOfLines={1} style={styles.queueTitle}>
-                  {item.title}
-                </Text>
-                <Text numberOfLines={1} style={styles.queueArtist}>
-                  {item.artist}
-                  {item.duration ? ` • ${item.duration}` : ""}
-                </Text>
-              </View>
-              <Ionicons name="play" size={18} color="#FFFFFF" />
-            </Pressable>
-          )}
-        />
-      )}
-    </View>
+    </Animated.View>
   );
 
   return (
@@ -375,7 +463,15 @@ export function FullPlayerModal({
         {sheetMode === "expanded" ? (
           <View style={styles.expandedMiniHeader}>
             <Pressable
-              onPress={() => setSheetMode("collapsed")}
+              onPress={() => transitionSheetMode("collapsed")}
+              hitSlop={10}
+              style={styles.iconBtn}
+            >
+              <Ionicons name="chevron-down" size={24} color="#FFFFFF" />
+            </Pressable>
+
+            <Pressable
+              onPress={() => transitionSheetMode("collapsed")}
               style={styles.expandedTrackTap}
             >
               {track.thumbnail ? (
@@ -542,14 +638,6 @@ export function FullPlayerModal({
                 <Ionicons name="list-outline" size={18} color="#FFFFFF" />
                 <Text style={styles.actionPillText}>Simpan</Text>
               </Pressable>
-
-              <Pressable
-                onPress={() => openSheet("related", "split")}
-                style={styles.actionPill}
-              >
-                <Ionicons name="compass-outline" size={18} color="#FFFFFF" />
-                <Text style={styles.actionPillText}>Terkait</Text>
-              </Pressable>
             </ScrollView>
 
             <View style={styles.seekWrap}>
@@ -558,15 +646,20 @@ export function FullPlayerModal({
 
             {renderControls(false)}
 
-            <Pressable
-              onPress={() => openSheet("upnext", "split")}
-              style={styles.bottomMixBar}
+            <Animated.View
+              {...collapsedPanResponder.panHandlers}
+              style={{ transform: [{ translateY: bottomBarDragY }] }}
             >
-              <View style={styles.handlePill} />
-              <Text numberOfLines={1} style={styles.bottomMixText}>
-                {mixLabel}
-              </Text>
-            </Pressable>
+              <Pressable
+                onPress={() => openSheet("upnext", "split")}
+                style={styles.bottomMixBar}
+              >
+                <View style={styles.handlePill} />
+                <Text numberOfLines={1} style={styles.bottomMixText}>
+                  {mixLabel}
+                </Text>
+              </Pressable>
+            </Animated.View>
           </View>
         )}
 
